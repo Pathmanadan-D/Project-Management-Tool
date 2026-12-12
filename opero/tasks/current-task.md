@@ -90,10 +90,10 @@ Never skip a priority. Never combine tasks into one prompt.
 
 ## Priority 5 — Login Module
 
-- [ ] Task 5.1 — Build Login form UI
-- [ ] Task 5.2 — Add client-side validation
-- [ ] Task 5.3 — Create signIn server action
-- [ ] Task 5.4 — Connect Login form to server action
+- [x] Task 5.1 — Build Login form UI
+- [x] Task 5.2 — Add client-side validation
+- [x] Task 5.3 — Create signIn server action
+- [x] Task 5.4 — Connect Login form to server action
 - [ ] Task 5.5 — Configure Remember Me behaviour
 - [ ] Task 5.6 — Handle all error states
 - [ ] Task 5.7 — Verify session cookie is created correctly

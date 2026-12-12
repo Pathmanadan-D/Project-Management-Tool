@@ -1260,59 +1260,180 @@ Preserve the existing Register page and its functionality.
 ### Task 5.2 — Add client-side validation
 
 Goal:
-Validate login fields before submission.
+Validate login fields before allowing form submission.
 
 Requirements:
 Validate on submit:
-- Email: not empty, valid format
-- Password: not empty
+Email: Must not be empty and must have a valid email format (must contain @ and a valid domain).
+Password: Must not be empty.
 
 Error display:
-- Red border on invalid field
-- Error message below the field
-- Errors clear when user corrects the field
+Show a red border around each invalid field.
+Display a clear error message directly below each invalid field.
+Display all applicable validation errors together after a submit attempt.
+Clear the corresponding error when the user corrects that field.
+Update validation feedback immediately when the user changes the email or password field.
+Prevent form submission if any validation errors exist.
+
+Form behavior:
+Validation must run when the user clicks the Sign In button.
+Preserve the existing Login form layout and Opero design system.
+Preserve the existing password visibility toggle.
+Remember Me checkbox must continue working visually without being affected by validation.
+Validation must work independently of the password visibility toggle.
 
 Output:
-Login form validates correctly before submission attempt
+Email and Password fields are validated correctly.
+All applicable validation errors appear together after a submit attempt.
+Invalid form submissions are blocked.
+Error messages and red borders clear when the corresponding fields are corrected.
+Valid login details pass client-side validation.
+
+Restrictions:
+Implement client-side validation only.
+Do not create or connect a server action.
+No Supabase calls.
+No authentication or session logic.
+Do not implement actual login submission behavior.
+Do not implement loading states or redirects.
+Do not modify the shared Auth Layout or unrelated files.
+Do not implement Tasks 5.3–5.11.
+Implement Task 5.2 only.
+
 
 ---
 
 ### Task 5.3 — Create signIn server action
 
 Goal:
-Create the server action that handles login with Supabase Auth.
+Create a server action to authenticate users with Supabase Auth using their email and password.
 
 Requirements:
-- Create `/actions/auth/sign-in.ts`
-- Accept: email, password
-- Call `supabase.auth.signInWithPassword()`
-- Return `{ success: true }` on success
-- Return `{ success: false, error: string }` on failure
-- Handle these errors:
-  - Wrong credentials (wrong password or non-existent email): "Invalid email or password. Please try again."
-  - Email not verified: "Please verify your email before signing in."
-- Security rule: wrong password and non-existent email always return the same message — never reveal which one failed
-- Use explicit TypeScript types — no `any`
+Create the file /actions/auth/sign-in.ts.
+Include the "use server" directive.
+Export an asynchronous signIn server action.
+Accept the following input:
+email
+password
+Define explicit TypeScript types for the function parameters and return value.
+Do not use any.
+Reuse the existing Supabase server client from the project.
+Call supabase.auth.signInWithPassword() with the provided email and password.
+Handle authentication results:
+On successful authentication, return { success: true }.
+On authentication failure, return { success: false, error: string }.
+
+Error Handling:
+Wrong credentials (incorrect password or non-existent email):
+Return the exact message: "Invalid email or password. Please try again."
+Email not verified:
+Return the exact message: "Please verify your email before signing in."
+Handle unexpected authentication errors safely without exposing raw Supabase error details to the client.
+Never reveal whether an email exists when authentication fails due to incorrect credentials.
 
 Output:
-signIn server action exists and handles all login cases correctly
+The /actions/auth/sign-in.ts server action is created.
+The action authenticates users through Supabase Auth.
+Successful authentication returns { success: true }.
+Failed authentication returns { success: false, error: string } with the appropriate user-friendly error message.
+Wrong passwords and non-existent email addresses return the same error message.
+TypeScript types are explicit, with no use of any.
+
+Restrictions:
+Implement Task 5.3 only.
+Use the existing Supabase server client and project configuration.
+Do not create duplicate Supabase clients.
+Do not connect the Login form to this action (Task 5.4).
+Do not modify the Login UI or client-side validation.
+Do not implement loading states, redirects, or toast notifications.
+Do not modify database schema, RLS policies, or authentication configuration.
+Do not implement Tasks 5.4–5.11.
+Do not modify unrelated files.
 
 ---
 
 ### Task 5.4 — Connect Login form to server action
 
 Goal:
-Wire the login form to the signIn server action.
+Connect the existing Login form to the signIn server action and implement the complete client-side login submission flow.
 
 Requirements:
-- Call signIn action on form submit (after validation passes)
-- Loading state: button text changes to "Signing in..." and is disabled
-- On success: redirect to `/dashboard`
-- On error: show error message below the Sign In button
-- Error message styled in red
+Form Submission:
+Import and call the existing signIn server action from /actions/auth/sign-in.ts.
+Trigger the action when the user submits the Login form.
+Run the existing Task 5.2 client-side validation before calling the server action.
+
+If validation fails:
+Display the existing validation errors.
+Do not call the server action.
+Do not start the loading state.
+If validation passes, submit the email and password to the signIn action.
+Do not send unnecessary form fields such as Remember Me to the server action.
+
+Loading State:
+When a valid submission starts, change the Sign In button text to "Signing in...".
+Disable the Sign In button while the request is processing.
+Prevent duplicate submissions while a login request is in progress.
+Restore the normal button text and enabled state when the request finishes, including when an error occurs.
+
+Success Handling:
+If the server action returns { success: true }, redirect the authenticated user to /dashboard.
+Use the Next.js App Router navigation approach.
+Do not redirect before authentication succeeds.
+Ensure the existing Supabase SSR session cookie is preserved so the dashboard recognizes the authenticated user.
+
+Error Handling:
+If the server action returns { success: false, error: string }, display the returned safe error message below the Sign In button.
+Style the error message in red, consistent with the Opero design system.
+Clear the previous server error when the user starts a new submission attempt.
+If an unexpected client-side exception occurs, display a safe generic message instead of exposing technical details.
+Keep the user on the Login page when authentication fails.
+
+Validation Integration:
+Preserve all Task 5.2 validation rules:
+Email must not be empty and must have a valid format.
+Password must not be empty.
+Preserve the existing red borders and field-level error messages.
+Ensure server errors and client-side validation errors are handled separately.
+Correcting a field must continue to clear its corresponding validation error.
+UI and State Preservation:
+Preserve the existing Login form design and Opero Auth Layout.
+Preserve the password visibility toggle.
+Preserve the Remember Me checkbox and its existing default unchecked state.
+Preserve the Forgot Password link, Google login button, and other existing Login page elements.
+Do not allow repeated submissions while loading.
+Manual Supabase Configuration and Verification:
+Verify that the existing Supabase project URL and anon/publishable key environment variables are correctly configured.
+Verify that the Email authentication provider is enabled in Supabase Dashboard under Authentication → Sign In / Providers.
+Verify that the existing email confirmation configuration is consistent with the registration flow.
+Confirm that the existing Supabase server client uses the correct SSR cookie handling so the authenticated session is available after the server action.
+Do not change Supabase Dashboard settings or authentication configuration unless an actual configuration issue is identified.
+No new Supabase redirect URL is required specifically for email/password login.
 
 Output:
-Login form submits to Supabase. Loading state works. Errors display correctly.
+The Login form calls the existing signIn server action after successful client-side validation.
+Invalid form submissions never reach the server action.
+The button displays "Signing in..." and is disabled while processing.
+Successful authentication redirects to /dashboard.
+Failed authentication displays the appropriate red error message below the Sign In button.
+Previous server errors clear on a new submission attempt.
+The authenticated Supabase session remains available after redirect.
+Existing Login UI functionality remains intact.
+
+Restrictions:
+Implement Task 5.4 only.
+Reuse the existing signIn server action from Task 5.3.
+Do not recreate or duplicate the server action.
+Do not modify the server action's authentication logic unnecessarily.
+Do not create another Supabase client.
+Do not implement Remember Me session persistence (Task 5.5).
+Do not implement additional error-state handling beyond what is necessary for this task (Task 5.6).
+Do not implement Google Login (Task 5.8).
+Do not modify database schema, RLS policies, or Supabase authentication settings unnecessarily.
+Do not modify the shared Auth Layout or unrelated components.
+Do not implement future tasks.
+Implement Task 5.4 only.
+
 
 ---
 
