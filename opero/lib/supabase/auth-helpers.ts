@@ -3,11 +3,16 @@ import { createClient } from "@/lib/supabase/server";
 
 function isExpectedAuthAbsence(error: AuthError): boolean {
   const message = error.message.toLowerCase();
+  const code = error.code?.toLowerCase();
 
   return (
     error.name === "AuthSessionMissingError" ||
+    code === "user_not_found" ||
+    code === "session_not_found" ||
+    code === "refresh_token_not_found" ||
     message.includes("session missing") ||
-    message.includes("not authenticated")
+    message.includes("not authenticated") ||
+    message.includes("user from sub claim in jwt does not exist")
   );
 }
 

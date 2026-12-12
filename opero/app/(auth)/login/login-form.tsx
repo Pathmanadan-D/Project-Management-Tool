@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signInAction } from "@/actions/auth/sign-in";
@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/features/auth/components/password-input";
+import { createClient } from "@/lib/supabase/client";
 
 interface LoginFormValues {
   email: string;
@@ -22,6 +23,7 @@ interface LoginFormErrors {
 
 const GENERIC_CLIENT_SIGN_IN_ERROR =
   "Something went wrong. Please try again.";
+const GOOGLE_SIGN_IN_ERROR = "Google sign-in failed. Please try again.";
 
 function isValidEmailFormat(email: string): boolean {
   const atIndex = email.indexOf("@");
@@ -77,8 +79,48 @@ export function LoginForm() {
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState<boolean>(false);
   const [fieldErrors, setFieldErrors] = useState<LoginFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [isGoogleAuthInProgress, setIsGoogleAuthInProgress] =
+    useState<boolean>(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [googleErrorToast, setGoogleErrorToast] = useState<string | null>(null);
   const isSubmittingRef = useRef<boolean>(false);
+  const isGoogleAuthInProgressRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    const hasGoogleError =
+      new URLSearchParams(window.location.search).get("error") === "google" ||
+      window.sessionStorage.getItem("opero-google-auth-error") === "1";
+
+    if (!hasGoogleError) {
+      return;
+    }
+
+    window.sessionStorage.setItem("opero-google-auth-error", "1");
+    setGoogleErrorToast(GOOGLE_SIGN_IN_ERROR);
+
+    const timeoutId = window.setTimeout(() => {
+      window.sessionStorage.removeItem("opero-google-auth-error");
+      window.history.replaceState(null, "", "/login");
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!googleErrorToast) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setGoogleErrorToast(null);
+    }, 4000);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [googleErrorToast]);
 
   function updateFieldErrors(nextValues: LoginFormValues): void {
     if (!hasAttemptedSubmit) {
@@ -93,7 +135,7 @@ export function LoginForm() {
   ): Promise<void> {
     event.preventDefault();
 
-    if (isSubmittingRef.current) {
+    if (isSubmittingRef.current || isGoogleAuthInProgressRef.current) {
       return;
     }
 
@@ -114,6 +156,7 @@ export function LoginForm() {
       const result = await signInAction({
         email,
         password,
+        rememberMe,
       });
 
       if (!result.success) {
@@ -123,8 +166,8 @@ export function LoginForm() {
 
       router.push("/dashboard");
       router.refresh();
-    } catch (error) {
-      console.error("handleSubmit login error:", error);
+    } catch {
+      console.error("handleSubmit login error: unexpected client failure");
       setServerError(GENERIC_CLIENT_SIGN_IN_ERROR);
     } finally {
       isSubmittingRef.current = false;
@@ -132,131 +175,187 @@ export function LoginForm() {
     }
   }
 
+  async function handleGoogleSignIn(): Promise<void> {
+    if (isGoogleAuthInProgressRef.current || isSubmittingRef.current) {
+      return;
+    }
+
+    isGoogleAuthInProgressRef.current = true;
+    setIsGoogleAuthInProgress(true);
+    setServerError(null);
+
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback?from=login`,
+        },
+      });
+
+      if (error) {
+        console.error("handleGoogleSignIn error");
+        setGoogleErrorToast(GOOGLE_SIGN_IN_ERROR);
+        isGoogleAuthInProgressRef.current = false;
+        setIsGoogleAuthInProgress(false);
+      }
+    } catch {
+      console.error("handleGoogleSignIn error: unexpected client failure");
+      setGoogleErrorToast(GOOGLE_SIGN_IN_ERROR);
+      isGoogleAuthInProgressRef.current = false;
+      setIsGoogleAuthInProgress(false);
+    }
+  }
+
   return (
-    <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit}>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="email">Email Address</Label>
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          placeholder="you@example.com"
-          autoComplete="email"
-          value={email}
-          onChange={(event) => {
-            const nextEmail = event.target.value;
-            setEmail(nextEmail);
-            updateFieldErrors({ email: nextEmail, password });
-          }}
-          aria-invalid={Boolean(fieldErrors.email)}
-          aria-describedby={fieldErrors.email ? "email-error" : undefined}
-          className="h-10"
-        />
-        <FieldErrorMessage id="email-error" message={fieldErrors.email} />
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-3">
-          <Label htmlFor="password">Password</Label>
-          <Link
-            href="/forgot-password"
-            className="text-xs font-medium text-[#3B82F6] hover:text-[#2563EB] hover:underline"
-          >
-            Forgot Password?
-          </Link>
+    <>
+      {googleErrorToast ? (
+        <div
+          role="status"
+          className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm font-medium text-red-600 shadow-sm dark:border-red-900 dark:bg-[#1E293B] dark:text-red-400"
+        >
+          {googleErrorToast}
         </div>
-        <PasswordInput
-          id="password"
-          name="password"
-          value={password}
-          onChange={(nextPassword) => {
-            setPassword(nextPassword);
-            updateFieldErrors({ email, password: nextPassword });
-          }}
-          placeholder="Enter your password"
-          autoComplete="current-password"
-          aria-invalid={Boolean(fieldErrors.password)}
-          aria-describedby={
-            fieldErrors.password ? "password-error" : undefined
-          }
-        />
-        <FieldErrorMessage id="password-error" message={fieldErrors.password} />
-      </div>
+      ) : null}
+      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit}>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="email">Email Address</Label>
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            placeholder="you@example.com"
+            autoComplete="email"
+            value={email}
+            onChange={(event) => {
+              const nextEmail = event.target.value;
+              setEmail(nextEmail);
+              updateFieldErrors({ email: nextEmail, password });
+            }}
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? "email-error" : undefined}
+            className="h-10"
+          />
+          <FieldErrorMessage id="email-error" message={fieldErrors.email} />
+        </div>
 
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Checkbox
-          id="remember-me"
-          name="rememberMe"
-          checked={rememberMe}
-          onCheckedChange={(checked) => {
-            setRememberMe(checked === true);
-          }}
-          aria-labelledby="remember-me-label"
-        />
-        <Label
-          id="remember-me-label"
-          htmlFor="remember-me"
-          className="font-normal text-muted-foreground"
-        >
-          Remember me
-        </Label>
-      </div>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="password">Password</Label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-[#3B82F6] hover:text-[#2563EB] hover:underline"
+            >
+              Forgot Password?
+            </Link>
+          </div>
+          <PasswordInput
+            id="password"
+            name="password"
+            value={password}
+            onChange={(nextPassword) => {
+              setPassword(nextPassword);
+              updateFieldErrors({ email, password: nextPassword });
+            }}
+            placeholder="Enter your password"
+            autoComplete="current-password"
+            aria-invalid={Boolean(fieldErrors.password)}
+            aria-describedby={
+              fieldErrors.password ? "password-error" : undefined
+            }
+          />
+          <FieldErrorMessage
+            id="password-error"
+            message={fieldErrors.password}
+          />
+        </div>
 
-      <div className="mt-1 flex flex-col gap-1.5">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Checkbox
+            id="remember-me"
+            name="rememberMe"
+            checked={rememberMe}
+            onCheckedChange={(checked) => {
+              setRememberMe(checked === true);
+            }}
+            aria-labelledby="remember-me-label"
+          />
+          <Label
+            id="remember-me-label"
+            htmlFor="remember-me"
+            className="font-normal text-muted-foreground"
+          >
+            Remember me
+          </Label>
+        </div>
+
+        <div className="mt-1 flex flex-col gap-1.5">
+          <Button
+            type="submit"
+            size="lg"
+            disabled={isSubmitting || isGoogleAuthInProgress}
+            className="w-full bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+          >
+            {isSubmitting ? "Signing in..." : "Sign In"}
+          </Button>
+          {serverError ? (
+            <p className="text-xs font-medium text-red-500" role="alert">
+              {serverError}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            OR
+          </span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+
         <Button
-          type="submit"
+          type="button"
+          variant="outline"
           size="lg"
-          disabled={isSubmitting}
-          className="w-full bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+          className="w-full"
+          disabled={isGoogleAuthInProgress || isSubmitting}
+          onClick={() => {
+            void handleGoogleSignIn();
+          }}
         >
-          {isSubmitting ? "Signing in..." : "Sign In"}
+          <GoogleIcon />
+          {isGoogleAuthInProgress
+            ? "Connecting to Google..."
+            : "Sign in with Google"}
         </Button>
-        {serverError ? (
-          <p className="text-xs font-medium text-red-500" role="alert">
-            {serverError}
-          </p>
-        ) : null}
-      </div>
 
-      <div className="flex items-center gap-3">
-        <div className="h-px flex-1 bg-border" />
-        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          OR
-        </span>
-        <div className="h-px flex-1 bg-border" />
-      </div>
+        <p className="text-center text-sm text-muted-foreground">
+          Don&apos;t have an account?{" "}
+          <Link
+            href="/register"
+            className="font-medium text-[#3B82F6] hover:text-[#2563EB] hover:underline"
+          >
+            Sign Up
+          </Link>
+        </p>
 
-      <Button type="button" variant="outline" size="lg" className="w-full">
-        <GoogleIcon />
-        Sign in with Google
-      </Button>
-
-      <p className="text-center text-sm text-muted-foreground">
-        Don&apos;t have an account?{" "}
-        <Link
-          href="/register"
-          className="font-medium text-[#3B82F6] hover:text-[#2563EB] hover:underline"
-        >
-          Sign Up
-        </Link>
-      </p>
-
-      <p className="text-center text-xs text-muted-foreground">
-        <Link
-          href="/privacy-policy"
-          className="hover:text-foreground hover:underline"
-        >
-          Privacy Policy
-        </Link>
-        <span aria-hidden="true"> · </span>
-        <Link
-          href="/terms-of-service"
-          className="hover:text-foreground hover:underline"
-        >
-          Terms of Service
-        </Link>
-      </p>
-    </form>
+        <p className="text-center text-xs text-muted-foreground">
+          <Link
+            href="/privacy-policy"
+            className="hover:text-foreground hover:underline"
+          >
+            Privacy Policy
+          </Link>
+          <span aria-hidden="true"> · </span>
+          <Link
+            href="/terms-of-service"
+            className="hover:text-foreground hover:underline"
+          >
+            Terms of Service
+          </Link>
+        </p>
+      </form>
+    </>
   );
 }
 

@@ -14,6 +14,9 @@ export async function getSessionFromRequest(
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
+          // Request cookies only accept name/value. Remember Me persistence is
+          // applied by the server client via the opero-remember-me preference
+          // cookie, and response cookie wiring is added in Priority 10.
           cookiesToSet.forEach(({ name, value }) => {
             request.cookies.set(name, value);
           });

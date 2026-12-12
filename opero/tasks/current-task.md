@@ -94,13 +94,13 @@ Never skip a priority. Never combine tasks into one prompt.
 - [x] Task 5.2 — Add client-side validation
 - [x] Task 5.3 — Create signIn server action
 - [x] Task 5.4 — Connect Login form to server action
-- [ ] Task 5.5 — Configure Remember Me behaviour
-- [ ] Task 5.6 — Handle all error states
-- [ ] Task 5.7 — Verify session cookie is created correctly
-- [ ] Task 5.8 — Implement Google Login
-- [ ] Task 5.9 — Redirect to /dashboard on successful login
-- [ ] Task 5.10 — Test full login flow
-- [ ] Task 5.11 — Refactor login page to reuse shared auth components
+- [x] Task 5.5 — Configure Remember Me behaviour
+- [x] Task 5.6 — Handle all error states
+- [x] Task 5.7 — Verify session cookie is created correctly
+- [x] Task 5.8 — Implement Google Login
+- [x] Task 5.9 — Redirect to /dashboard on successful login
+- [x] Task 5.10 — Test full login flow
+- [x] Task 5.11 — Refactor login page to reuse shared auth components
 
 ---
 

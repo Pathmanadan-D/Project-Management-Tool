@@ -1440,123 +1440,1375 @@ Implement Task 5.4 only.
 ### Task 5.5 — Configure Remember Me behaviour using Supabase session persistence
 
 Goal:
-Implement Remember Me so session duration reflects the user's choice.
+Implement Remember Me so the Supabase authentication session uses a browser-session cookie when unchecked and a persistent cookie when checked.
 
-- Remember Me unchecked (default): session ends when browser session ends
-- Remember Me checked: session persists across browser restarts
-- Use Supabase session persistence setting to control this behaviour
-- Do not attempt custom JWT expiry durations in Sprint 1
+Requirements:
+Remember Me Integration:
+Use the existing Remember Me checkbox on the Login form.
+Keep the checkbox unchecked by default.
+Read the checkbox state when the user submits the Login form.
+Pass the rememberMe boolean value to the existing signIn server action.
+Extend the existing server action input type to accept rememberMe: boolean.
+Preserve the existing email and password authentication logic.
+Ensure the Remember Me choice is applied when Supabase creates the authenticated session.
+
+Session Cookie Behaviour:
+Remember Me unchecked:
+Store the Supabase authentication session in a browser-session cookie.
+Do not set a persistent Max-Age or Expires attribute on the authentication cookie.
+The browser should remove the session cookie when its browsing session ends.
+
+Remember Me checked:
+Store the Supabase authentication session in a persistent cookie.
+Configure an appropriate persistent cookie lifetime.
+The session should remain available after closing and reopening the browser, subject to Supabase session validity and refresh-token policies.
+Do not change Supabase JWT expiry settings or introduce custom JWT expiration logic.
+Allow Supabase to refresh authentication tokens through the existing SSR session mechanism.
+
+Supabase SSR Integration:
+Inspect the existing Supabase server client implementation before making changes.
+Inspect the existing cookie handling in the Next.js middleware or proxy.
+Reuse the existing @supabase/ssr configuration and cookie adapter.
+Ensure the selected Remember Me preference is applied to the authentication cookies created during login.
+Preserve the selected cookie persistence behaviour when Supabase refreshes the session.
+If necessary, store the Remember Me preference in a separate secure, server-readable cookie so the existing middleware or proxy can apply the correct cookie options during subsequent token refreshes.
+The preference cookie must not contain authentication tokens or sensitive user information.
+Do not use localStorage or sessionStorage as a replacement for the Supabase SSR session.
+Do not configure auth.persistSession or custom storage as a workaround for SSR cookie persistence. The existing @supabase/ssr implementation manages the session through cookies.
+Ensure both browser-session and persistent login sessions continue working with the existing Supabase SSR architecture.
+
+Error and State Handling:
+Preserve the existing login loading state and error handling.
+Ensure the Remember Me value is captured correctly before submitting the form.
+Do not lose the selected Remember Me value during the login request.
+Authentication failures must not create an incorrect persistent login preference.
+Clear or update any previous Remember Me preference appropriately when a new login attempt establishes a different session preference.
+
+Manual Supabase Configuration and Verification:
+No new Supabase Dashboard configuration should be required for this task.
+Do not change Authentication → Session Settings or JWT expiry settings.
+Verify that the existing Supabase Auth session and refresh-token configuration allow normal session refresh.
+Use the existing project URL, API keys, and SSR configuration.
+Do not make unnecessary changes to Supabase Dashboard settings.
 
 Output:
-Remember Me affects session duration correctly. Supabase handles refresh automatically.
+Remember Me is unchecked by default.
+Unchecked login uses a browser-session cookie.
+Checked login uses a persistent cookie.
+The selected behaviour remains consistent when Supabase refreshes the session.
+Supabase continues to handle token refresh automatically.
+Existing login functionality, validation, loading state, and error handling remain intact.
+
+Restrictions:
+Implement Task 5.5 only.
+Reuse the existing Supabase server client and SSR cookie architecture.
+Do not create duplicate Supabase clients.
+Do not change custom JWT expiry durations.
+Do not introduce custom authentication or token-refresh logic.
+Do not replace Supabase SSR cookies with localStorage or sessionStorage.
+Do not modify database schema or RLS policies.
+Do not implement Google Login (Task 5.8).
+Do not implement future tasks.
+Do not modify unrelated components or layouts.
+
 
 ---
 
 ### Task 5.6 — Handle all error states
 
 Goal:
-Ensure all login error cases are handled with correct user-facing messages.
+Ensure all login authentication failures, network errors, and unexpected errors display the correct user-friendly messages without exposing internal Supabase or server details.
 
 Requirements:
-Error messages:
-- Wrong credentials: "Invalid email or password. Please try again."
-- Unverified email: "Please verify your email before signing in."
-- Network/unexpected error: "Something went wrong. Please try again."
+Error Messages:
+Handle the following error cases:
+Wrong credentials (incorrect password or non-existent email):
+Display: "Invalid email or password. Please try again."
+Unverified email:
+Display: "Please verify your email before signing in."
+Network or unexpected error:
+Display: "Something went wrong. Please try again."
 
-Display:
-- Error shown below the Sign In button
-- Red styling
-- Error clears on next submission attempt
+Error Display:
+Display the error message directly below the Sign In button.
+Use red text and styling consistent with the Opero design system.
+Keep the error message clearly visible and readable.
+Display only one relevant login error at a time.
+Do not display raw Supabase error messages, error codes, stack traces, or server details to users.
+
+Error State Management:
+Clear the previous server error when the user starts a new submission attempt.
+If the new submission fails, display the new appropriate error message.
+If the new submission succeeds, redirect to /dashboard without displaying an old error.
+Keep the user on the Login page when authentication fails.
+Ensure the error state does not interfere with the existing client-side validation from Task 5.2.
+Ensure errors are handled correctly when the server action returns an unsuccessful result.
+Handle unexpected exceptions or network failures when calling the server action.
+Ensure the loading state from Task 5.4 is restored after both successful and failed requests.
+Prevent duplicate error messages or multiple simultaneous error notifications.
+
+Authentication Error Classification:
+Reuse the existing error handling in /actions/auth/sign-in.ts from Task 5.3.
+Ensure wrong credentials and non-existent email addresses always produce the same message.
+Ensure unverified-email errors are identified and mapped to the correct message.
+Map network failures and unexpected errors to the generic error message.
+Keep detailed technical errors available only for appropriate server-side debugging where necessary.
+Do not expose sensitive authentication information through client-side logs or UI messages.
+Integration with Existing Login Flow:
+Preserve the existing Task 5.2 client-side validation.
+Preserve the Task 5.4 server action integration and loading state.
+Preserve the Task 5.5 Remember Me behaviour.
+Ensure the selected Remember Me preference is not incorrectly changed when authentication fails.
+Preserve the password visibility toggle and existing Login UI.
 
 Output:
-All error states display the correct message. No raw Supabase errors shown to users.
+Wrong credentials display the correct invalid-credentials message.
+Non-existent email addresses display the same invalid-credentials message.
+Unverified email displays the correct verification message.
+Network and unexpected errors display the generic error message.
+Errors appear below the Sign In button with red styling.
+Previous errors clear when a new submission attempt begins.
+No raw Supabase errors or internal technical details are exposed to users.
+Existing validation, loading, Remember Me, and successful login behaviour remain intact.
+
+Restrictions:
+Implement Task 5.6 only.
+Reuse the existing signIn server action and Login form integration.
+Do not create duplicate authentication error-handling systems.
+Do not unnecessarily rewrite the existing authentication logic from Task 5.3.
+Do not modify the Supabase database schema or RLS policies.
+Do not change Supabase Dashboard authentication settings unnecessarily.
+Do not implement Google Login (Task 5.8).
+Do not implement future tasks.
+Do not modify the shared Auth Layout or unrelated components.
+
 
 ---
 
 ### Task 5.7 — Verify session cookie is created correctly by Supabase SSR
 
 Goal:
-Confirm Supabase SSR is storing the session in an httpOnly cookie correctly.
+
+Verify that Supabase SSR correctly stores the authenticated user's session in secure browser cookies after successful login.
+
+Confirm that the Supabase authentication cookie exists, uses the correct domain and path, has the HttpOnly attribute enabled, and does not expose authentication tokens through localStorage or sessionStorage.
+
+This is a verification-only task. No code changes are required.
 
 Requirements:
-- After successful login, open browser DevTools → Application → Cookies
-- Confirm the Supabase session cookie exists
-- Confirm the cookie is httpOnly (not accessible via JavaScript)
-- Confirm the cookie is set on the correct domain
-- No JWT visible in localStorage or sessionStorage
+
+1. Verify Supabase Session Cookie Exists:
+
+Successfully log in using an existing verified email/password account.
+
+Open browser DevTools → Application → Storage → Cookies.
+
+Select the application's origin (for example, http://localhost:3000).
+
+Locate the Supabase authentication session cookie.
+
+Identify the cookie using the existing Supabase project cookie name, normally following the sb-<PROJECT_REF>-auth-token naming pattern.
+
+If Supabase splits the session into multiple cookie chunks, identify and inspect the relevant chunks.
+
+Confirm that the authentication cookie contains the session data required by the existing Supabase SSR implementation.
+
+Distinguish the Supabase authentication cookie from the separate opero-remember preference cookie.
+
+Expected Result:
+
+The Supabase authentication cookie exists after successful login.
+
+The cookie belongs to the correct application origin.
+
+The authentication session is stored through cookies rather than browser storage.
+
+2. Verify HttpOnly Cookie Attribute:
+
+Select the Supabase authentication cookie in DevTools → Application → Cookies.
+
+Inspect the HttpOnly column.
+
+Confirm that the HttpOnly attribute is enabled (checked).
+
+Confirm that the authentication cookie cannot be accessed through JavaScript using document.cookie.
+
+Do not confuse the HttpOnly attribute with Secure or SameSite attributes. They serve different purposes.
+
+Expected Result:
+
+The Supabase authentication cookie has the HttpOnly attribute enabled.
+
+Authentication cookie values are not accessible through document.cookie.
+
+Authentication session data is not directly exposed to client-side JavaScript through the cookie.
+
+3. Verify Cookie Domain and Path:
+
+Inspect the Domain and Path columns of the Supabase authentication cookie.
+
+For local development, confirm that the cookie belongs to the application's localhost origin.
+
+For production, confirm that the cookie belongs to the intended application domain.
+
+Confirm that the cookie path is / so it is available to the application's required routes.
+
+Check whether the cookie is host-only or uses an explicitly configured domain.
+
+Do not require a Domain attribute when a valid host-only cookie is used.
+
+Expected Result:
+
+The authentication cookie belongs to the correct application domain.
+
+The cookie path is correctly configured.
+
+The cookie is available to the application routes that require the authenticated session.
+
+4. Verify No Authentication Tokens in localStorage:
+
+Open DevTools → Application → Storage → Local Storage.
+
+Select the application's origin.
+
+Inspect the stored keys and values.
+
+Look for Supabase authentication session data, access tokens, refresh tokens, or JWT values.
+
+Confirm that no authentication tokens or Supabase session objects are stored in localStorage.
+
+Ignore unrelated application preferences or non-authentication data.
+
+Expected Result:
+
+No Supabase authentication tokens or session data are stored in localStorage.
+
+5. Verify No Authentication Tokens in sessionStorage:
+
+Open DevTools → Application → Storage → Session Storage.
+
+Select the application's origin.
+
+Inspect the stored keys and values.
+
+Look for Supabase authentication session data, access tokens, refresh tokens, or JWT values.
+
+Confirm that no authentication tokens or Supabase session objects are stored in sessionStorage.
+
+Expected Result:
+
+No Supabase authentication tokens or session data are stored in sessionStorage.
+
+6. Verify Supabase SSR Session Availability:
+
+After successful login, confirm that the user is redirected to /dashboard.
+
+Refresh the dashboard page.
+
+Confirm that the user remains authenticated.
+
+Navigate to another protected application route, if available.
+
+Confirm that the authenticated session remains available through the existing Supabase SSR cookie mechanism.
+
+Verify that the browser sends the required authentication cookie with applicable application requests.
+
+Do not expose or copy authentication token values during verification.
+
+Expected Result:
+
+The authenticated session remains available after page refresh.
+
+Supabase SSR correctly reads the session from the browser cookies.
+
+The user remains authenticated without relying on localStorage or sessionStorage.
+
+7. Verify Remember Me Cookie Compatibility:
+
+Perform the verification with Remember Me unchecked.
+
+Confirm that the Supabase authentication cookie uses browser-session expiry.
+
+Perform the verification again with Remember Me checked.
+
+Confirm that the Supabase authentication cookie uses persistent expiry.
+
+Confirm that the HttpOnly attribute and correct domain/path settings remain consistent in both cases.
+
+Verify that the existing opero-remember preference cookie is not mistaken for the Supabase authentication cookie.
+
+Expected Result:
+
+Both Remember Me states preserve the correct Supabase SSR cookie behaviour.
+
+Cookie security attributes remain correctly configured.
+
+Session persistence works according to the selected Remember Me preference.
+
+8. Verification Report:
+
+After completing all checks:
+
+Record whether the Supabase authentication cookie exists.
+
+Record whether HttpOnly is enabled.
+
+Record whether the cookie domain and path are correct.
+
+Record whether authentication tokens are absent from localStorage.
+
+Record whether authentication tokens are absent from sessionStorage.
+
+Record whether the Supabase SSR session survives page refresh.
+
+Record whether both Remember Me states behave correctly.
+
+Identify any failed checks or configuration issues without attempting to fix them.
 
 Output:
-Session is confirmed stored in httpOnly cookie. JWT not exposed to client JavaScript.
+
+Supabase authentication session cookie is verified.
+
+HttpOnly attribute is confirmed.
+
+Cookie domain and path are verified.
+
+No authentication tokens are exposed through localStorage.
+
+No authentication tokens are exposed through sessionStorage.
+
+Supabase SSR session availability is verified after page refresh.
+
+Remember Me cookie behaviour is verified for both checked and unchecked states.
+
+A clear verification report identifies passed and failed checks.
+
+No application code changes are made.
+
+Restrictions:
+
+This is a verification-only task. Do not implement or modify application functionality.
+
+Do not modify the Login page or authentication components.
+
+Do not modify the existing Supabase server client or browser client.
+
+Do not modify the @supabase/ssr cookie configuration.
+
+Do not change cookie options or authentication session settings.
+
+Do not modify middleware or proxy authentication logic.
+
+Do not modify the Remember Me implementation from Task 5.5.
+
+Do not modify Supabase Dashboard settings.
+
+Do not modify database schema, RLS policies, or authentication triggers.
+
+Do not expose, copy, or log access tokens, refresh tokens, JWTs, or session secrets.
+
+If HttpOnly or another security requirement fails, report the issue instead of attempting to fix it.
+
+Do not implement Tasks 5.8–5.11.
+
+Do not perform any future tasks.
+
+Implement Task 5.7 verification only.
 
 ---
 
 ### Task 5.8 — Implement Google Login
 
+
+
 Goal:
-Allow users to log in using their existing Google account.
-
+Allow users to authenticate using an existing Google account or register automatically using a new Google account through Supabase OAuth.
 Requirements:
-- "Sign in with Google" button triggers Supabase OAuth flow
-- If account exists → log in → redirect to `/dashboard`
-- If account does not exist → create account → redirect to `/dashboard`
-- If email already exists from a previous Google login, use the existing account — do not create a duplicate
-- Disable Google button and show loading state while OAuth flow is starting — prevents spam clicking
-- Handle errors: show toast if OAuth fails
+Google OAuth Integration:
+Connect the existing "Sign in with Google" button to the Supabase Google OAuth flow.
+Reuse the existing Supabase authentication infrastructure implemented in Task 4.10.
+Use supabase.auth.signInWithOAuth({ provider: 'google' }) with the appropriate existing Supabase client.
+Use the existing authentication callback route.
+Pass the correct application redirect URL through the OAuth configuration.
+Do not create a separate OAuth implementation for the Login page.
+Existing and New Account Handling:
+If the user already has an account authenticated through Google, sign in using that existing account.
+If the user does not have an account, allow Supabase to create a new authentication account.
 
+For a new Google user:
+Supabase creates the corresponding auth.users record.
+The existing database trigger automatically creates the corresponding public.profiles record.
+If the user previously registered with Google, authenticate using the existing Google identity and account.
+Do not manually create another account for an existing Google identity.
+Do not manually link accounts using email addresses or bypass Supabase identity-linking security.
+Preserve the existing profile and role creation behaviour.
+OAuth Callback and Redirect:
+Reuse the existing /auth/callback route implemented for Google OAuth registration in Task 4.10.
+Ensure the callback exchanges the OAuth authorization code for a Supabase session using the existing SSR authentication architecture.
+Ensure the session is correctly stored using the existing Supabase SSR cookie handling.
+After successful authentication, redirect the user to /dashboard.
+Ensure both new and existing Google users follow the same successful authentication and redirect flow.
+Handle OAuth cancellation, callback failures, and missing authorization codes safely.
+Do not redirect to the dashboard if authentication fails.
+Loading State:
+When the user clicks "Sign in with Google", immediately disable the Google button.
+Display an appropriate loading state, such as "Connecting to Google...".
+Prevent repeated clicks while the OAuth flow is starting.
+Keep the button disabled while the browser is navigating to Google.
+If OAuth initialization fails before navigation, restore the button to its normal state.
+
+Error Handling:
+Display an appropriate toast notification if OAuth initialization fails.
+Handle authentication callback errors safely.
+Display a user-friendly toast or existing error feedback when the OAuth callback fails.
+Do not expose raw Supabase errors, OAuth credentials, authorization codes, or internal technical details.
+Ensure error feedback does not interfere with the existing email/password login error handling.
+Use the existing toast notification system if available.
+Do not introduce a new toast library unnecessarily.
+Integration with Existing Login Flow:
+Preserve the existing email/password login functionality.
+Preserve Task 5.2 client-side validation.
+Preserve Task 5.4 loading and submission behaviour.
+Preserve Task 5.5 Remember Me functionality without changing its existing behaviour.
+Preserve Task 5.6 error handling.
+Preserve the existing Login page layout, Google button design, and Opero Auth Layout.
+Ensure Google OAuth and email/password login can work independently.
+Manual Supabase and Google Cloud Configuration:
+Verify the existing configuration before making changes.
+
+Supabase Dashboard:
+Authentication → Sign In / Providers → Google:
+Confirm the Google provider is enabled.
+Confirm the correct Google OAuth Client ID is configured.
+Confirm the correct Google OAuth Client Secret is configured.
+Authentication → URL Configuration:
+Confirm the Site URL is configured correctly.
+Confirm the existing application callback URL is included in the allowed redirect URLs.
+Include the correct localhost callback URL for development and production callback URL for deployment.
+Google Cloud Console:
+Confirm the existing OAuth 2.0 Web Client ID and Client Secret are correct.
+Confirm the Supabase authentication callback URL is configured as an authorized redirect URI.
+The authorized redirect URI should follow this format:
+https://<PROJECT_REF>.supabase.co/auth/v1/callback
+Confirm the required application origins are configured if needed.
+Environment Configuration:
+Reuse the existing Supabase environment variables.
+Do not expose the Google OAuth Client Secret in frontend code.
+Do not create duplicate OAuth credentials or unnecessary environment variables.
 Output:
-Google login works for both existing and new users. Redirect to dashboard works.
+Clicking "Sign in with Google" starts the Supabase Google OAuth flow.
+Existing Google users can sign in successfully.
+New Google users can register automatically.
+New users receive the expected auth.users and public.profiles records.
+The existing callback route establishes the authenticated session correctly.
+Successful authentication redirects to /dashboard.
+The Google button displays a loading state and prevents repeated clicks.
+OAuth initialization and callback errors are handled safely with user-friendly feedback.
+Existing email/password login functionality remains intact.
+
+Restrictions:
+Implement Task 5.8 only.
+Reuse the existing Google OAuth implementation and callback route from Task 4.10.
+Do not create duplicate OAuth routes or Supabase clients.
+Do not manually create duplicate user accounts.
+Do not implement insecure manual account linking.
+Do not modify the existing database schema, RLS policies, or profile creation trigger.
+Do not modify email/password authentication unnecessarily.
+Do not change Supabase JWT expiry or session configuration unnecessarily.
+Do not modify the shared Auth Layout or unrelated components.
+Do not implement Task 5.9 or Task 5.10.
+Do not implement future tasks.
+
 
 ---
 
 ### Task 5.9 — Redirect to /dashboard on successful login
 
 Goal:
-Confirm all successful login paths redirect to the dashboard correctly.
+
+Ensure users are redirected to the correct page based on their authentication status. All successful login methods must redirect authenticated users to /dashboard, while already-authenticated users must not be able to access the Login or Register pages.
+
+1. Redirect Authenticated Users from Login and Register Pages
+
+Implement redirect logic for the following routes:
+
+Login Page (/login):
+
+Check whether the user already has a valid authenticated session.
+
+If the user is authenticated, immediately redirect to /dashboard.
+
+If the user is not authenticated, allow access to the Login page.
+
+Do not redirect users who have an expired, invalid, or missing session.
+
+Register Page (/register):
+
+Check whether the user already has a valid authenticated session.
+
+If the user is authenticated, immediately redirect to /dashboard.
+
+If the user is not authenticated, allow access to the Register page.
+
+Important:
+
+Perform authentication checks securely on the server side using the existing Supabase SSR authentication setup.
+
+Reuse the existing Supabase server client and authentication helpers where applicable.
+
+Prefer getUser() for verifying the authenticated user rather than relying only on getSession() for authorization decisions.
+
+Do not create a new Supabase client or duplicate authentication logic.
+
+Use the existing Next.js routing and redirect approach.
+
+2. Redirect After Successful Email and Password Login
+
+Ensure the existing email/password login flow redirects correctly.
 
 Requirements:
-- Manual login success → `/dashboard`
-- Google login success → `/dashboard`
-- Redirect happens immediately after session is created
-- If authenticated user visits /login → redirect to /dashboard
-- If authenticated user visits /register → redirect to /dashboard
 
-Output:
-All successful login paths redirect to `/dashboard` correctly.
+After signInAction successfully authenticates the user, redirect to /dashboard.
+
+Ensure the Supabase session and authentication cookies are established before navigation.
+
+Do not redirect if authentication fails.
+
+If authentication fails, keep the user on the Login page and display the existing error message.
+
+Preserve the existing validation, loading state, Remember Me behaviour, and error handling.
+
+Prevent duplicate submissions while the login request is processing.
+
+3. Redirect After Successful Google Login
+
+Ensure the existing Google OAuth flow redirects correctly.
+
+Requirements:
+
+Reuse the existing Google OAuth implementation from Task 5.8.
+
+After successful Google authentication, Supabase must establish the session through the existing /auth/callback route.
+
+The callback must exchange the authorization code for a session using the existing Supabase SSR setup.
+
+Once the session has been successfully established, redirect the user to /dashboard.
+
+Do not redirect to /dashboard before the OAuth callback has successfully established the session.
+
+If Google authentication is cancelled or fails, do not redirect to /dashboard.
+
+Preserve the existing Google login error handling and loading behaviour.
+
+Important: Do not create another OAuth callback route or implement a separate Google authentication flow.
+
+4. Handle Authentication and Redirect Errors
+
+Ensure redirect behaviour does not cause authentication problems.
+
+Requirements:
+
+An unauthenticated user must be able to access /login and /register.
+
+An authenticated user visiting /login or /register must be redirected to /dashboard.
+
+A failed email/password login must remain on /login.
+
+A failed or cancelled Google login must not redirect to /dashboard.
+
+If the user has an invalid or expired session, do not treat them as authenticated.
+
+Avoid redirect loops between /login, /register, /auth/callback, and /dashboard.
+
+Do not expose raw Supabase errors or sensitive authentication information.
+
+5. Preserve Existing Authentication Functionality
+
+Do not change the existing Login or Register UI.
+
+Do not change email/password validation rules.
+
+Do not change Remember Me functionality or session persistence settings.
+
+Do not change Google OAuth provider configuration.
+
+Do not modify the existing Supabase database schema, RLS policies, or profile creation trigger.
+
+Do not affect the email verification, forgot-password, or reset-password flows.
+
+Preserve the existing authentication architecture and reusable components.
+
+6. Testing and Verification
+
+Verify the following scenarios:
+
+A. Unauthenticated User
+
+Open /login without an authenticated session → Login page should appear.
+
+Open /register without an authenticated session → Register page should appear.
+
+B. Authenticated User
+
+Log in successfully using email and password → Redirect to /dashboard.
+
+Open /login after successful login → Redirect to /dashboard.
+
+Open /register after successful login → Redirect to /dashboard.
+
+Refresh /dashboard → The authenticated session should remain available.
+
+Open /login and /register in a new browser tab while authenticated → Both should redirect to /dashboard.
+
+C. Google Login
+
+Log in using an existing Google account → Complete OAuth callback → Redirect to /dashboard.
+
+Register using a new Google account → Complete OAuth callback and profile creation → Redirect to /dashboard.
+
+Cancel Google authentication → Do not redirect to /dashboard.
+
+D. Failed Authentication
+
+Enter an incorrect password → Remain on /login and display the existing error.
+
+Enter an unregistered email → Remain on /login and display the existing error.
+
+Submit an empty Login form → Existing validation errors should appear.
+
+Confirm failed authentication does not create an authenticated session.
+
+E. Session Verification
+
+Remove or expire the authentication session and open /login → Login page should be accessible.
+
+Remove or expire the authentication session and open /register → Register page should be accessible.
+
+Confirm that redirects do not create infinite redirect loops.
+
+7. Implementation Restrictions
+
+Read and understand the existing authentication implementation before making changes.
+
+Reuse the existing Supabase SSR client, authentication helpers, Server Actions, and OAuth callback.
+
+Use server-side authentication verification for protected redirect decisions.
+
+Do not rely only on client-side checks to protect authenticated-only redirects.
+
+Do not introduce unnecessary middleware, proxy files, route groups, or additional authentication utilities if the existing architecture already supports the required behaviour.
+
+Do not modify unrelated authentication functionality.
+
+Do not implement any Task 5.10 or Task 5.11 requirements.
+
+Expected Output
+
+Authenticated users visiting /login are redirected to /dashboard.
+
+Authenticated users visiting /register are redirected to /dashboard.
+
+Successful email/password login redirects to /dashboard.
+
+Successful Google login redirects to /dashboard after the OAuth callback establishes the session.
+
+Failed authentication does not trigger a dashboard redirect.
+
+Existing authentication functionality remains unchanged.
+
+No unnecessary duplicate authentication logic or redirect loops.
+
+Final Requirement: After implementation, provide a summary of the files changed, the redirect logic implemented, and the testing results. Clearly identify any scenarios that still require manual browser testing.
 
 ---
 
 ### Task 5.10 — Test full login flow
 
 Goal:
-Confirm the complete login flow works end to end.
 
-Test cases:
-- Login with correct credentials → redirects to dashboard
-- Login with wrong password → correct error message
-- Login with unverified email → correct error message
-- Login with non-existent email → correct error message
-- Google login with existing account → dashboard
-- Google login with new account → creates account → dashboard
-- Empty form submission → validation errors
+Verify that the complete Opero Login Module works correctly from the user interface to Supabase authentication, session creation, and dashboard redirection.
 
-Output:
-All login test cases pass. Flow works correctly end to end.
+This task is for testing and verification only. Do not implement new functionality or modify existing code.
+
+1. Email and Password Login — Successful Login
+
+Verify that an already-registered and email-verified user can log in successfully.
+
+Test steps:
+
+Open /login.
+
+Enter a registered email address.
+
+Enter the correct password.
+
+Click the Sign In button.
+
+Expected results:
+
+Client-side validation passes.
+
+The Sign In button displays its loading state.
+
+Duplicate submissions are prevented.
+
+Supabase authenticates the user successfully.
+
+An authenticated session is established.
+
+The user is redirected to /dashboard.
+
+The dashboard loads successfully.
+
+Refreshing the dashboard does not unexpectedly log the user out.
+
+2. Incorrect Password
+
+Verify that an existing user's incorrect password is handled correctly.
+
+Test steps:
+
+Open /login.
+
+Enter a registered email address.
+
+Enter an incorrect password.
+
+Click Sign In.
+
+Expected results:
+
+Authentication fails.
+
+The user remains on /login.
+
+Display the existing generic error message:
+
+Invalid email or password. Please try again.
+
+No authenticated session is created.
+
+The error is displayed in the existing error area.
+
+The error clears when the user submits another login attempt.
+
+The loading state ends correctly.
+
+3. Non-existent Email Address
+
+Verify that an email address not registered in Opero cannot log in using email and password.
+
+Test steps:
+
+Open /login.
+
+Enter an email address that does not exist in Supabase Auth.
+
+Enter any valid-format password.
+
+Click Sign In.
+
+Expected results:
+
+Authentication fails.
+
+The user remains on /login.
+
+Display the same generic error message used for an incorrect password:
+
+Invalid email or password. Please try again.
+
+Do not reveal whether the email address is registered.
+
+Do not automatically create a new account.
+
+No authenticated session is created.
+
+4. Unverified Email Account
+
+Verify that an account registered with email and password cannot log in before completing email verification.
+
+Test steps:
+
+Create or use an account that has not completed email verification.
+
+Open /login.
+
+Enter the unverified email address and correct password.
+
+Click Sign In.
+
+Expected results:
+
+Login is rejected according to the existing Supabase email-confirmation configuration.
+
+Display the existing verification message:
+
+Please verify your email before signing in.
+
+The user remains on /login.
+
+No authenticated session is established.
+
+The login page does not redirect to /dashboard.
+
+5. Empty Form Validation
+
+Verify that the Login form prevents submission when required fields are empty or invalid.
+
+Test A — Both fields empty:
+
+Open /login.
+
+Leave both email and password empty.
+
+Click Sign In.
+
+Expected results:
+
+Email error: Email address is required
+
+Password error: Password is required
+
+Both errors appear together.
+
+Both fields display their existing error styles.
+
+The Server Action is not called.
+
+Test B — Invalid email:
+
+Enter an invalid email format.
+
+Enter a password.
+
+Submit the form.
+
+Expected results:
+
+Display: Enter a valid email address
+
+The invalid email field displays its error style.
+
+The Server Action is not called.
+
+Test C — Empty password:
+
+Enter a valid email address.
+
+Leave the password empty.
+
+Submit the form.
+
+Expected results:
+
+Display: Password is required
+
+The Server Action is not called.
+
+Test D — Correcting validation errors:
+
+Correct the invalid fields.
+
+Confirm the corresponding validation errors clear.
+
+Submit again.
+
+Confirm valid input proceeds to authentication.
+
+6. Google Login — Existing Account
+
+Verify that a user who has previously registered with Google can log in again.
+
+Test steps:
+
+Open /login.
+
+Click the Sign in with Google button.
+
+Select an existing Google account already registered with Opero.
+
+Complete Google authentication.
+
+Expected results:
+
+The Google button displays its loading state.
+
+The button is disabled while authentication is processing.
+
+Supabase authenticates the existing Google identity.
+
+The existing account is used rather than creating a duplicate account.
+
+The OAuth callback successfully establishes the session.
+
+The user is redirected to /dashboard.
+
+The existing profile and account information remain intact.
+
+7. Google Login — New Account
+
+Verify that a user who has never registered with Opero can access the application through Google OAuth.
+
+Test steps:
+
+Use a Google account that has never been used to access Opero.
+
+Open /login.
+
+Click the Sign in with Google button.
+
+Select the new Google account.
+
+Complete Google authentication.
+
+Expected results:
+
+Supabase creates a new authentication user.
+
+The existing database trigger creates the corresponding public.profiles record.
+
+The user receives an authenticated session.
+
+The OAuth callback completes successfully.
+
+The user is redirected to /dashboard.
+
+The newly created account can access Opero.
+
+Important: Google OAuth supports both registration and login. Do not expect a new Google user to be rejected simply because they have not previously registered with Opero.
+
+8. Google OAuth Cancellation and Error Handling
+
+Verify that unsuccessful Google authentication does not produce an incorrect successful-login redirect.
+
+Test steps:
+
+Open /login.
+
+Click the Google login button.
+
+Cancel the authentication process or simulate an OAuth failure where practical.
+
+Expected results:
+
+The user is not redirected to /dashboard.
+
+The existing error-handling behaviour is preserved.
+
+The loading state is restored when the OAuth initiation fails.
+
+No incomplete or invalid session is treated as an authenticated session.
+
+9. Remember Me Functionality
+
+Verify that the Remember Me option behaves according to Task 5.5.
+
+Test A — Remember Me unchecked:
+
+Log in with Remember Me unchecked.
+
+Confirm the authentication cookie uses browser-session persistence.
+
+Close the browser session and reopen the application.
+
+Verify that the user is not expected to remain logged in after the session ends.
+
+Test B — Remember Me checked:
+
+Log in with Remember Me checked.
+
+Confirm the authentication cookie uses persistent expiration.
+
+Refresh the page and reopen the application.
+
+Verify that the session remains available according to its configured expiration.
+
+Do not change session settings during this task.
+
+10. Authenticated User Redirects
+
+Verify the redirect behaviour implemented in Task 5.9.
+
+Test steps:
+
+Log in successfully.
+
+Open /login while authenticated.
+
+Open /register while authenticated.
+
+Refresh /dashboard.
+
+Expected results:
+
+Authenticated users visiting /login are redirected to /dashboard.
+
+Authenticated users visiting /register are redirected to /dashboard.
+
+The authenticated session remains available after refreshing /dashboard.
+
+Also verify that:
+
+Unauthenticated users can access /login.
+
+Unauthenticated users can access /register.
+
+Expired or invalid sessions are not treated as authenticated sessions.
+
+11. Login UI and Interaction Checks
+
+Verify that existing Login UI behaviour has not been affected.
+
+Checklist:
+
+Email input accepts valid email addresses.
+
+Password input supports show/hide functionality.
+
+Remember Me checkbox works.
+
+Forgot Password link navigates to /forgot-password.
+
+Continue with Google button starts OAuth.
+
+Sign Up link navigates to /register.
+
+Privacy Policy link opens /privacy-policy.
+
+Terms of Service link opens /terms-of-service.
+
+Loading states appear correctly.
+
+Login buttons prevent repeated submissions.
+
+Error messages are readable and displayed in the correct locations.
+
+Desktop and mobile layouts remain responsive.
+
+Light and dark themes display correctly, if configured.
+
+12. Testing Report
+
+After completing the tests, prepare a testing report with the following information for every test case:
+
+Test case name.
+
+Testing steps.
+
+Expected result.
+
+Actual result.
+
+Status: PASS / FAIL / NOT TESTED.
+
+Notes for any failures.
+
+Clearly identify:
+
+Tests completed successfully.
+
+Tests that failed.
+
+Tests requiring manual Supabase Dashboard configuration.
+
+Tests requiring a real Google account.
+
+Any issues that need to be addressed before proceeding.
+
+Implementation Restrictions
+
+This is a testing-only task.
+
+Do not modify existing source code.
+
+Do not create new components, functions, routes, or Server Actions.
+
+Do not change Supabase configuration, database schema, RLS policies, or authentication settings.
+
+Do not change the existing Login UI or functionality.
+
+Do not automatically fix issues discovered during testing.
+
+Do not implement Task 5.11 or any future tasks.
+
+If a test fails, document the problem, the affected file or functionality where identifiable, and the recommended correction. Wait for approval before making any code changes.
+
+Expected Output
+
+A complete Login Module testing checklist.
+
+Actual test results documented as PASS / FAIL / NOT TESTED.
+
+Identified authentication, validation, session, OAuth, and redirect issues.
+
+A final testing report indicating whether the Login Module is ready to proceed to Task 5.11.
+
+Final Requirement: Do not claim that a test passed unless it was actually executed and verified. Clearly distinguish automated/code inspection results from tests that require manual browser interaction.
 
 ---
 
 ### Task 5.11 — Refactor login page to reuse shared auth components
 
 Goal:
-Update the login page to use the reusable components extracted in Task 4.12.
+
+Refactor the existing Login page to use reusable authentication components extracted during Task 4.12.
+
+The purpose is to reduce duplicated code, improve maintainability, and keep the authentication UI consistent across Login, Register, Forgot Password, and Reset Password pages.
+
+This task must not introduce any visual or functional changes.
+
+1. Review Existing Shared Components
+
+Before making changes:
+
+Read and understand the existing Login page implementation.
+
+Review the shared authentication components inside /features/auth/components/.
+
+Review the existing PasswordInput component.
+
+Review the existing AuthCard component, if available.
+
+Check how these components are currently used in the Register page.
+
+Understand their props, validation handling, and styling before reusing them.
+
+Reuse the existing components instead of creating duplicate versions.
+
+2. Replace the Login Password Input
+
+Replace the existing Login password input implementation with the shared PasswordInput component.
 
 Requirements:
-- Replace any duplicated input components with `PasswordInput` from `/features/auth/components`
-- Replace any duplicated card structure with `AuthCard` if applicable
-- Confirm login page visual output is unchanged after refactor
-- No new functionality — refactor only
 
-Output:
-Login page uses shared auth components. No visual changes. No duplicated code.
+Import PasswordInput from the existing /features/auth/components/ location.
+
+Use the existing component's supported props and interface.
+
+Preserve controlled input behaviour.
+
+Preserve the existing password state and onChange handling.
+
+Preserve show/hide password functionality.
+
+Preserve the existing password validation and error handling.
+
+Preserve the existing error message and input styling.
+
+Ensure the password value is correctly passed to the existing login submission logic.
+
+Do not create another password input component.
+
+3. Reuse AuthCard Where Applicable
+
+Review the existing Login page card/container structure.
+
+If the shared AuthCard component supports the existing Login layout:
+
+Replace the duplicated card structure with AuthCard.
+
+Reuse the existing component's supported props.
+
+Preserve the Login page's existing content structure.
+
+Preserve spacing, padding, alignment, borders, shadows, and responsive behaviour.
+
+If AuthCard cannot represent the existing Login layout without changing its appearance or behaviour, retain the current structure and explain why it is not suitable.
+
+Do not unnecessarily modify the shared AuthCard component.
+
+4. Preserve Existing Login Functionality
+
+All existing Login functionality must continue working exactly as before.
+
+Verify that the refactor does not affect:
+
+Email and Password Login
+
+Email input state and handling.
+
+Password input state and handling.
+
+Client-side validation.
+
+Existing validation messages.
+
+Server Action integration.
+
+Successful login and dashboard redirect.
+
+Incorrect credential error handling.
+
+Unverified email error handling.
+
+Loading state and duplicate-submission prevention.
+
+Remember Me
+
+Checkbox state and behaviour.
+
+Existing session persistence handling.
+
+Checked and unchecked behaviour.
+
+Google Login
+
+Google OAuth button.
+
+OAuth initiation.
+
+Loading state.
+
+Existing callback and dashboard redirect.
+
+Existing error handling.
+
+Other Navigation
+
+Forgot Password link.
+
+Sign Up link.
+
+Privacy Policy link.
+
+Terms of Service link.
+
+5. Preserve Existing UI and Responsiveness
+
+The refactored Login page must look identical to the existing implementation.
+
+Verify:
+
+No changes to the Login page layout.
+
+No changes to typography or font sizes.
+
+No changes to colours or theme styling.
+
+No changes to button sizes or styles.
+
+No changes to input sizes or styles.
+
+No changes to spacing, margins, or padding.
+
+No changes to icons or alignment.
+
+No changes to light and dark theme appearance.
+
+No changes to desktop and mobile responsiveness.
+
+Do not redesign or improve the existing UI during this task.
+
+6. Code Quality and Duplication Review
+
+Remove duplicated password input implementation from the Login page once the shared component is correctly integrated.
+
+Reuse existing shared authentication components wherever appropriate.
+
+Preserve existing TypeScript types.
+
+Avoid using any.
+
+Avoid unnecessary component creation.
+
+Avoid unnecessary changes to unrelated authentication files.
+
+Do not introduce additional dependencies.
+
+7. Testing and Verification
+
+After refactoring, verify the following:
+
+A. PasswordInput
+
+Password input displays correctly.
+
+Show/hide toggle works.
+
+Password value updates correctly.
+
+Existing validation messages appear correctly.
+
+Existing error styling is preserved.
+
+B. AuthCard
+
+Login page card structure remains unchanged.
+
+Content alignment and spacing remain unchanged.
+
+Desktop and mobile layouts remain unchanged.
+
+C. Login Functionality
+
+Successful email/password login works.
+
+Incorrect password displays the existing error.
+
+Empty form validation works.
+
+Remember Me continues working.
+
+Google login still works.
+
+Forgot Password and Sign Up navigation still work.
+
+D. Visual Verification
+
+Compare the Login page before and after refactoring.
+
+Check desktop layout.
+
+Check mobile layout.
+
+Check light theme.
+
+Check dark theme.
+
+Confirm there are no unexpected visual changes.
+
+Implementation Restrictions
+
+Refactor the existing Login page only where necessary.
+
+Reuse components from Task 4.12.
+
+Do not create duplicate shared components.
+
+Do not change the shared component behaviour unless absolutely necessary for correct integration.
+
+Do not modify Supabase authentication logic.
+
+Do not modify Server Actions.
+
+Do not modify database schema, RLS policies, or session configuration.
+
+Do not change Google OAuth implementation.
+
+Do not add new functionality.
+
+Do not redesign the Login page.
+
+Do not implement future tasks.
+
+If a shared component cannot be reused without changing existing functionality or UI, keep the original implementation and explain the limitation instead of forcing the refactor.
+
+Expected Output
+
+Login page reuses the shared PasswordInput component.
+
+Login page reuses AuthCard where applicable.
+
+Duplicated password input code is removed.
+
+Existing Login functionality remains unchanged.
+
+Existing Login UI remains visually unchanged.
+
+No unnecessary files or dependencies are introduced.
+
+Final Requirement: Provide a summary of the files changed, shared components reused, duplicated code removed, and verification results. Clearly identify any manual testing that is still required.
 
 ---
 
