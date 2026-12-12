@@ -84,7 +84,7 @@ Never skip a priority. Never combine tasks into one prompt.
 - [x] Task 4.9 — Add "Use a different email" link
 - [x] Task 4.10 — Implement Google OAuth registration
 - [ ] Task 4.11 — Test full registration flow
-- [ ] Task 4.12 — Extract reusable auth components
+- [x] Task 4.12 — Extract reusable auth components
 
 ---
 

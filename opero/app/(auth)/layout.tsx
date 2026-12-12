@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { CardContent, CardHeader } from "@/components/ui/card";
+import { AuthCard } from "@/features/auth/components/auth-card";
 
 interface AuthLayoutProps {
   children: React.ReactNode;
@@ -17,7 +18,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
       </div>
 
       <div className="relative z-10 w-full max-w-md">
-        <Card className="border-border bg-card px-2 py-6 shadow-sm">
+        <AuthCard>
           <CardHeader className="items-center">
             <Link
               href="/"
@@ -30,7 +31,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
             </Link>
           </CardHeader>
           <CardContent>{children}</CardContent>
-        </Card>
+        </AuthCard>
       </div>
     </div>
   );

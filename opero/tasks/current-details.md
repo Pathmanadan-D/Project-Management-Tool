@@ -1122,19 +1122,84 @@ Implement Task 4.11 only.
 ### Task 4.12 — Extract reusable auth components
 
 Goal:
-Identify and extract components that will be reused across Login, Forgot Password, and Reset Password pages.
-
+Review the completed Register page and extract reusable authentication components that can be shared across Login, Forgot Password, and Reset Password pages.
 Requirements:
-Review the completed Register page and extract:
-- Password input with eye toggle → `PasswordInput` component
-- Password strength bar → `PasswordStrengthBar` component
-- Auth card wrapper → `AuthCard` component (if not already in layout)
-- Any other repeated patterns found during development
 
-Place extracted components in `/features/auth/components/`
+1. PasswordInput Component
+Extract the existing password input with its show/hide eye toggle into a reusable PasswordInput component.
+Place it inside /features/auth/components/.
+Support controlled input using value and onChange.
+Support appropriate input properties such as placeholder, disabled state, and required state.
+Preserve the existing eye toggle functionality.
+Allow the component to be reused for Password and Confirm Password fields.
+Preserve the existing Opero styling and ShadCN UI conventions.
+
+2. PasswordStrengthBar Component
+Extract the existing password strength indicator into a reusable PasswordStrengthBar component.
+Place it inside /features/auth/components/.
+Accept the password value as a prop.
+Preserve the existing Weak, Medium, and Strong calculation rules from Task 4.2.
+Preserve the existing colors, strength bar, and label.
+Update automatically when the password value changes.
+Hide the indicator when the password is empty.
+Keep the component independent of registration form state and submission logic.
+
+3. AuthCard Component
+Review the existing shared authentication layout.
+If an existing reusable Auth Card wrapper is already available, reuse it instead of creating a duplicate.
+Otherwise, extract an AuthCard component into /features/auth/components/.
+Support reusable card content through children.
+Preserve the existing card styling, spacing, responsiveness, and Opero design system.
+4. Identify Other Reusable Patterns
+Review the completed Register page for other genuinely repeated authentication UI patterns.
+Extract only components that have a clear reuse purpose across authentication pages.
+Avoid extracting one-time UI elements unnecessarily.
+Keep component responsibilities focused and independent.
+
+5. Refactor Register Page
+Update the Register page to import and use the extracted components.
+Replace the existing inline implementations with the reusable components.
+Preserve all existing registration functionality.
+Preserve client-side validation from Task 4.4.
+Preserve the Supabase registration integration from Task 4.5 and Task 4.6.
+Preserve the Check Inbox state from Task 4.7.
+Preserve the Resend Email functionality and cooldown from Task 4.8.
+Preserve the Use a Different Email functionality from Task 4.9.
+Preserve Google OAuth functionality from Task 4.10.
+Preserve all existing visual behavior and responsive layouts.
+
+6. Component Organization
+Place reusable authentication components inside /features/auth/components/.
+Follow the existing project folder structure and naming conventions.
+Use explicit TypeScript types for component props.
+Avoid any.
+Export components using the project's established export conventions.
+Reuse existing utilities and ShadCN components wherever appropriate.
+Remove duplicated implementations only after confirming the reusable components work correctly.
 
 Output:
-Reusable auth components extracted and importable. Register page refactored to use them.
+PasswordInput component is extracted and reusable.
+PasswordStrengthBar component is extracted and reusable.
+AuthCard component is extracted if an equivalent reusable wrapper does not already exist.
+Other genuinely reusable authentication patterns are extracted where appropriate.
+Components are placed inside /features/auth/components/.
+Register page successfully uses the extracted components.
+All existing registration functionality and UI remain unchanged.
+TypeScript and production build checks pass.
+Components are ready for reuse in future authentication pages.
+
+Restrictions:
+Implement Task 4.12 only.
+Treat this task as component extraction and refactoring, not a redesign.
+Do not change the existing registration behavior.
+Do not modify Supabase authentication logic, server actions, or database configuration.
+Do not modify database tables, triggers, or RLS policies.
+Do not implement Login, Forgot Password, or Reset Password pages.
+Do not introduce new authentication functionality.
+Do not duplicate existing shared components.
+Do not modify unrelated features or shared layouts unnecessarily.
+Do not remove existing functionality during refactoring.
+Preserve the existing Opero design system and responsive behavior.
 
 ---
 
@@ -1144,31 +1209,51 @@ Reusable auth components extracted and importable. Register page refactored to u
 
 ### Task 5.1 — Build Login form UI
 
-Goal:
-Build the visual login form. No backend connection yet.
+Goal
+Build the visual Login form using the existing Opero authentication design system. This task is UI-only.
+Requirements
 
-Requirements:
-Fields:
-- Email Address input
-- Password input with eye toggle
-- Remember me checkbox (unchecked by default)
-- Sign In button
-- "Forgot Password?" link → `/forgot-password` (right aligned)
+1. Login Form Fields
+Email Address input.
+Password input with eye visibility toggle.
+Reuse the PasswordInput component extracted in Task 4.12.
+Remember Me checkbox, unchecked by default.
+Sign In button.
+"Forgot Password?" text link, right-aligned, navigating to /forgot-password.
 
-Additional:
-- OR divider
-- Sign in with Google button
-- Bottom link: "Don't have an account? Sign Up" → `/register`
-- Bottom links: "Privacy Policy · Terms of Service"
-- Logo at top via shared Auth Layout
+2. Additional Elements
+OR divider below the Sign In button.
+"Sign in with Google" button.
+Bottom account link: "Don't have an account? Sign Up", navigating to /register.
+Bottom links: "Privacy Policy" and "Terms of Service", using the existing routes.
+Display the Opero logo through the existing shared Auth Layout.
 
-Design:
-- Reuse PasswordInput component from Task 4.12
-- Follow Opero design system
-- "Forgot Password?" is small, right-aligned text link
+Design Requirements
+Follow the existing Opero design system.
+Reuse existing shared authentication components where applicable.
+Use the shared Auth Layout.
+Maintain consistent spacing, typography, colors, borders, and button styles with the Register page.
+Ensure the form is responsive across desktop and mobile.
+Keep "Forgot Password?" small and right-aligned.
 
-Output:
-Login form renders correctly. All elements visible. No backend connection yet.
+Output
+Login form renders correctly.
+All required elements are visible and properly aligned.
+Navigation links point to the correct routes.
+Password visibility toggle works.
+Remember Me is unchecked by default.
+
+Restrictions
+UI only. Do not implement client-side validation.
+Do not connect the form to Supabase or create a server action.
+Do not implement login submission or authentication.
+Do not implement session persistence or Remember Me functionality.
+Do not implement Google OAuth.
+Do not add loading states or authentication error handling.
+Do not modify the shared Auth Layout or unrelated components unless strictly required.
+Do not implement Tasks 5.2–5.11.
+Preserve the existing Register page and its functionality.
+
 
 ---
 
