@@ -2816,29 +2816,80 @@ Final Requirement: Provide a summary of the files changed, shared components reu
 
 ---
 
+### Priority 6 — Shared Decisions (read before starting any Task 6.x)
+ 
+These decisions apply to every task in this priority. They exist so Cursor does not guess.
+ 
+1. Reset link flow (Supabase SSR / PKCE):
+- The user receives an email from Supabase.
+- Clicking the link goes to Supabase, which then redirects to our existing `/auth/callback` route with a `code`.
+- The callback exchanges the code for a temporary recovery session and redirects to `/reset-password`.
+- Priority 7 uses that recovery session to call `supabase.auth.updateUser()`.
+- The reset link must be opened in the same browser that requested it (the PKCE code verifier is stored in that browser's cookies). Opening it in a different browser or device is expected to fail. That failure is handled in Priority 7 (invalid state), not here.
+ 
+2. No email enumeration:
+- The UI, the server action result, and every message must be identical whether or not the email belongs to an account.
+- Never show "no account found", "uses Google Sign-In", or any message that depends on the account.
+ 
+3. Reset link expiry:
+- Supabase uses one shared "Email OTP Expiration" setting for signup verification and password reset emails. Task 2.2 set it to 24 hours.
+- Any "Link expires in ..." text in Priority 6 and Priority 7 must match the real configured value. Do not hardcode "1 hour" unless the dashboard value is actually 1 hour.
+- Store the text in one shared constant so Priority 7 reuses it.
+ 
+4. Provider information:
+- Do not add a `provider` column to `profiles` in Sprint 1. The provider already exists in Supabase Auth data (`auth.users` and `auth.identities`) and can be read server-side in a future sprint when needed.
+ 
+5. Nothing in Priority 6 changes the database schema, RLS policies, triggers, or Supabase JWT/session settings.
+ 
+---
+
 ### Task 6.1 — Build Forgot Password UI
 
 Goal:
-Build the visual forgot password form. No backend connection yet.
-
+Build the visual Forgot Password form using the existing Opero authentication design system. This task is UI-only.
+ 
 Requirements:
-State 1 — Enter Email:
-- "Forgot password?" title
-- "No worries! Enter your email and we'll send you a reset link." subtitle
-- Email Address input
-- Send Reset Link button
-- "← Back to Login" link → `/login`
-- Logo at top via shared Auth Layout
-
-Design:
-- Reuse shared Auth Layout
-- Subtle background illustration or gradient pattern (must not distract from the form)
-- Maintain professional SaaS appearance
-- Works in both light and dark mode
-- Auth card remains the primary focus
-
+ 
+1. Page and Structure
+- Build the UI in `/app/(auth)/forgot-password/page.tsx`, replacing the "Forgot Password Page" placeholder from Task 3.5.
+- Follow the same page/component structure used by the Login page (client component where the Login page uses one), so later tasks can add state without restructuring.
+- Reuse the existing `AuthCard` from `/features/auth/components/` if the Login page uses it.
+- The Opero logo is provided by the shared Auth Layout. Do not add another logo.
+ 
+2. Form Content (State 1 — Enter Email)
+- Title: "Forgot password?"
+- Subtitle: "No worries! Enter your email and we'll send you a reset link."
+- Email Address input with label (ShadCN Label + Input), placeholder consistent with the Login page, `autoComplete="email"`.
+- "Send Reset Link" button, full width, primary blue.
+- "← Back to Login" link below the button, navigating to `/login`.
+ 
+3. Design Requirements
+- Follow the existing Opero design system and match spacing, typography, input and button styles with the Login page.
+- The subtle background illustration or gradient already comes from the shared Auth Layout (Task 3.4). Do not add a second background or modify the layout.
+- Works in light and dark mode.
+- Responsive on desktop and mobile.
+- Auth card remains the primary focus.
+ 
+4. Form Behaviour (UI only)
+- Pressing the button or Enter must not reload the page or navigate anywhere.
+- No other behaviour. Validation, loading state, and submission belong to Task 6.3.
+ 
 Output:
-Forgot Password form renders correctly. No backend connection yet.
+- Forgot Password form renders correctly with all elements visible and aligned.
+- "← Back to Login" navigates to `/login`.
+- Light and dark mode and mobile layout look correct.
+- No backend connection.
+ 
+Restrictions:
+- UI only. Do not implement client-side validation.
+- Do not create or call a server action. No Supabase calls.
+- Do not add a loading state, error handling, or toast.
+- Do not build the Check Inbox state (Task 6.4).
+- Do not add Privacy Policy or Terms of Service links to this page.
+- Do not add a redirect for authenticated users (handled in Task 10.3).
+- Do not modify the shared Auth Layout, the Login page, the Register page, or shared components unless strictly required.
+- Do not implement Tasks 6.2–6.7.
+- Implement Task 6.1 only.
 
 ---
 
