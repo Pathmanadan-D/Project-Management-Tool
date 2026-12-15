@@ -2816,187 +2816,1033 @@ Final Requirement: Provide a summary of the files changed, shared components reu
 
 ---
 
-### Priority 6 — Shared Decisions (read before starting any Task 6.x)
- 
-These decisions apply to every task in this priority. They exist so Cursor does not guess.
- 
-1. Reset link flow (Supabase SSR / PKCE):
-- The user receives an email from Supabase.
-- Clicking the link goes to Supabase, which then redirects to our existing `/auth/callback` route with a `code`.
-- The callback exchanges the code for a temporary recovery session and redirects to `/reset-password`.
-- Priority 7 uses that recovery session to call `supabase.auth.updateUser()`.
-- The reset link must be opened in the same browser that requested it (the PKCE code verifier is stored in that browser's cookies). Opening it in a different browser or device is expected to fail. That failure is handled in Priority 7 (invalid state), not here.
- 
-2. No email enumeration:
-- The UI, the server action result, and every message must be identical whether or not the email belongs to an account.
-- Never show "no account found", "uses Google Sign-In", or any message that depends on the account.
- 
-3. Reset link expiry:
-- Supabase uses one shared "Email OTP Expiration" setting for signup verification and password reset emails. Task 2.2 set it to 24 hours.
-- Any "Link expires in ..." text in Priority 6 and Priority 7 must match the real configured value. Do not hardcode "1 hour" unless the dashboard value is actually 1 hour.
-- Store the text in one shared constant so Priority 7 reuses it.
- 
-4. Provider information:
-- Do not add a `provider` column to `profiles` in Sprint 1. The provider already exists in Supabase Auth data (`auth.users` and `auth.identities`) and can be read server-side in a future sprint when needed.
- 
-5. Nothing in Priority 6 changes the database schema, RLS policies, triggers, or Supabase JWT/session settings.
- 
----
-
 ### Task 6.1 — Build Forgot Password UI
 
 Goal:
-Build the visual Forgot Password form using the existing Opero authentication design system. This task is UI-only.
- 
+Build the visual forgot password form. No backend connection yet.
+
 Requirements:
- 
-1. Page and Structure
-- Build the UI in `/app/(auth)/forgot-password/page.tsx`, replacing the "Forgot Password Page" placeholder from Task 3.5.
-- Follow the same page/component structure used by the Login page (client component where the Login page uses one), so later tasks can add state without restructuring.
-- Reuse the existing `AuthCard` from `/features/auth/components/` if the Login page uses it.
-- The Opero logo is provided by the shared Auth Layout. Do not add another logo.
- 
-2. Form Content (State 1 — Enter Email)
-- Title: "Forgot password?"
-- Subtitle: "No worries! Enter your email and we'll send you a reset link."
-- Email Address input with label (ShadCN Label + Input), placeholder consistent with the Login page, `autoComplete="email"`.
-- "Send Reset Link" button, full width, primary blue.
-- "← Back to Login" link below the button, navigating to `/login`.
- 
-3. Design Requirements
-- Follow the existing Opero design system and match spacing, typography, input and button styles with the Login page.
-- The subtle background illustration or gradient already comes from the shared Auth Layout (Task 3.4). Do not add a second background or modify the layout.
-- Works in light and dark mode.
-- Responsive on desktop and mobile.
-- Auth card remains the primary focus.
- 
-4. Form Behaviour (UI only)
-- Pressing the button or Enter must not reload the page or navigate anywhere.
-- No other behaviour. Validation, loading state, and submission belong to Task 6.3.
- 
+State 1 — Enter Email:
+- "Forgot password?" title
+- "No worries! Enter your email and we'll send you a reset link." subtitle
+- Email Address input
+- Send Reset Link button
+- "← Back to Login" link → `/login`
+- Logo at top via shared Auth Layout
+
+Design:
+- Reuse shared Auth Layout
+- Subtle background illustration or gradient pattern (must not distract from the form)
+- Maintain professional SaaS appearance
+- Works in both light and dark mode
+- Auth card remains the primary focus
+
 Output:
-- Forgot Password form renders correctly with all elements visible and aligned.
-- "← Back to Login" navigates to `/login`.
-- Light and dark mode and mobile layout look correct.
-- No backend connection.
- 
-Restrictions:
-- UI only. Do not implement client-side validation.
-- Do not create or call a server action. No Supabase calls.
-- Do not add a loading state, error handling, or toast.
-- Do not build the Check Inbox state (Task 6.4).
-- Do not add Privacy Policy or Terms of Service links to this page.
-- Do not add a redirect for authenticated users (handled in Task 10.3).
-- Do not modify the shared Auth Layout, the Login page, the Register page, or shared components unless strictly required.
-- Do not implement Tasks 6.2–6.7.
-- Implement Task 6.1 only.
+Forgot Password form renders correctly. No backend connection yet.
 
 ---
 
 ### Task 6.2 — Create resetPasswordRequest server action
 
 Goal:
-Create the server action that sends the password reset email via Supabase.
+
+Create a secure Next.js Server Action that requests a password reset email through Supabase Auth.
+
+The action must accept an email address, request a password reset link, and return a safe response without revealing whether the submitted email belongs to an existing Opero account.
 
 Requirements:
-- Create `/actions/auth/reset-password-request.ts`
-- Accept: email
-- Call `supabase.auth.resetPasswordForEmail(email, { redirectTo: '/reset-password' })`
-- Return `{ success: true }` regardless of whether email exists (security — never confirm if email is registered)
-- Return `{ success: false, error: string }` only on system errors
-- Use explicit TypeScript types
 
-Output:
-resetPasswordRequest server action exists and triggers Supabase password reset email
+1. Create the Server Action
+
+Create the file:
+src/actions/auth/reset-password-request.ts
+
+Use the existing project folder structure and naming conventions. If the existing authentication Server Actions use a different established path, follow that convention instead of creating a duplicate structure.
+
+Add the "use server" directive.
+
+Export an asynchronous function named resetPasswordRequest.
+
+Accept the submitted email address as its argument.
+
+Define explicit TypeScript types for the function argument and return value.
+
+Do not use any.
+
+2. Reuse the Existing Supabase Server Client
+
+Use the existing Supabase SSR server client from the project's shared Supabase configuration.
+
+Reuse the existing createClient() implementation.
+
+Do not create a new Supabase client or duplicate its configuration.
+
+Do not use the browser Supabase client inside this Server Action.
+
+Do not introduce new environment variables or packages.
+
+3. Normalize the Email Address
+
+Trim leading and trailing whitespace from the submitted email before sending it to Supabase.
+
+Do not change the actual email address or perform unnecessary transformations.
+
+Treat the submitted email as untrusted input.
+
+Handle unexpected input safely without allowing the action to crash.
+
+4. Request the Password Reset Email
+
+Call the existing Supabase server client's password reset method:
+
+supabase.auth.resetPasswordForEmail(email, { redirectTo })
+
+Requirements:
+
+Pass the normalized email address.
+
+Use the existing NEXT_PUBLIC_SITE_URL environment variable to construct the redirect URL.
+
+The redirect destination must be:
+
+http://localhost:3000/reset-password during local development.
+
+The production environment must use the configured production site URL.
+
+Construct the URL safely so that trailing slashes do not create duplicate slashes.
+
+Do not hardcode the localhost URL.
+
+Do not use only /reset-password as the redirect URL.
+
+Ensure the redirect destination is compatible with the allowed redirect URLs configured in Supabase.
+
+5. Handle the Response Securely
+
+The action must follow this response structure:
+
+If Supabase successfully processes the reset request, return:
+
+{ success: true }
+
+Do not check whether the submitted email exists in auth.users or profiles.
+
+Do not perform a database query to identify the account.
+
+Do not return different responses for registered and unregistered email addresses.
+
+Do not include account-existence information in the response.
+
+Security requirement:
+
+The action must not reveal whether an Opero account exists for the submitted email address. The same success response must be used for both registered and unregistered email addresses when the reset request is processed without an error.
+
+6. Handle System Errors
+
+Handle Supabase errors without exposing raw Supabase error messages to the client.
+
+Return a safe, generic error response when a genuine system or configuration error prevents the reset request from being processed:
+
+{ success: false, error: "Unable to process your request right now. Please try again later." }
+
+Handle a missing or invalid site URL configuration safely.
+
+Do not expose API keys, access tokens, internal configuration, database details, or raw provider errors.
+
+Do not allow unexpected exceptions to crash the Server Action.
+
+Use the project's existing safe error-handling and logging conventions where applicable.
+
+Never log the submitted email address, password reset token, or other sensitive authentication information.
+
+Log only safe technical metadata when necessary.
+
+7. TypeScript and Code Quality
+
+Define an explicit return type, such as:
+
+Promise<{ success: true } | { success: false; error: string }>
+
+Keep the implementation focused on requesting a password reset email.
+
+Follow the existing authentication Server Action patterns.
+
+Maintain compatibility with the current Next.js App Router and Supabase SSR architecture.
+
+Avoid unnecessary abstractions, duplicate helpers, or additional dependencies.
+
+Scope Restrictions:
+
+Do not modify the Forgot Password UI created in Task 6.1.
+
+Do not connect the form to this Server Action yet. That is Task 6.3.
+
+Do not implement the Check Inbox state. That is Task 6.4.
+
+Do not implement the Resend Email button or cooldown timer. That is Task 6.5.
+
+Do not add Google OAuth account detection.
+
+Do not modify the profiles table or add provider information. That belongs to Task 6.6.
+
+Do not modify the reset-password page or implement password updating.
+
+Do not modify existing login, registration, or Google OAuth functionality.
+
+Do not change Supabase database schemas, RLS policies, triggers, or authentication settings unless a genuine configuration issue is identified. Report such an issue instead of making unrelated changes.
+
+Verification Requirements:
+
+After implementation:
+
+Confirm that reset-password-request.ts exists in the correct location.
+
+Confirm that resetPasswordRequest is exported and has explicit TypeScript types.
+
+Confirm that it uses the existing Supabase server client.
+
+Confirm that it calls supabase.auth.resetPasswordForEmail().
+
+Confirm that the redirect URL is constructed from NEXT_PUBLIC_SITE_URL and points to /reset-password.
+
+Confirm that no account-existence database query is performed.
+
+Confirm that successful requests return { success: true }.
+
+Confirm that errors return a safe generic response without exposing raw Supabase errors.
+
+Confirm that no existing authentication functionality or unrelated files were changed.
+
+Run the relevant TypeScript checks and ESLint checks if available.
+
+Important: This task is primarily an implementation task. Do not claim that an actual reset email was received unless the request has been tested at runtime.
+
+Expected Output:
+
+A reusable resetPasswordRequest Server Action.
+
+Supabase password reset requests are initiated through the existing SSR client.
+
+The redirect URL points to the Opero reset-password page.
+
+Responses do not reveal whether an email address is registered.
+
+Safe error handling and explicit TypeScript types.
+
+No changes to future Priority 6 tasks.
 
 ---
 
 ### Task 6.3 — Connect form to server action
 
 Goal:
-Wire the forgot password form to the resetPasswordRequest server action.
+
+Connect the existing Forgot Password form to the resetPasswordRequest Server Action created in Task 6.2.
+
+The user must be able to submit an email address, see a loading state, and receive the appropriate success or error feedback.
 
 Requirements:
-- Call server action on form submit
-- Loading state: button text changes to "Sending..." and is disabled
-- On success: swap card to Check Inbox state (Task 6.4)
-- On system error: show error toast
+1. Connect the Existing Form
+- Locate the existing Forgot Password page created in Task 6.1.
+- Import resetPasswordRequest from the existing Server Action:
+  actions/auth/reset-password-request.ts
+- Connect the existing form submission handler to this Server Action.
+- Pass the entered email address to resetPasswordRequest.
+- Use the existing form and input components wherever possible.
+- Do not create a second Forgot Password page or duplicate the form.
+2. Handle Form Submission
+- Prevent the browser's default form submission behaviour.
+- Ensure the form cannot be submitted repeatedly while a request is in progress.
+- Clear any previous server error before starting a new submission.
+- Preserve the existing email validation from Task 6.1, if implemented.
+- Do not call the Server Action when the email field is empty or fails the existing validation.
+- Do not introduce unnecessary additional validation rules.
+3. Implement Loading State
 
-Output:
-Form submits. Loading state works. Card swaps to Check Inbox on success.
+When the user submits a valid email:
+- Set the loading state before calling the Server Action.
+- Change the button text from Send Reset Link to Sending....
+- Disable the button while the request is processing.
+- Prevent duplicate submissions.
+- Restore the normal button state after the request finishes, including when an unexpected error occurs.
+4. Handle Successful Responses
+
+When the Server Action returns { success: true }:
+- Store the submitted email address in component state so it can be displayed in the next state.
+- Change the Forgot Password card to its Check Inbox state without navigating to another page.
+- Use a clear state-management approach that can be extended in Task 6.4.
+- For this task, implement only the minimum state transition and placeholder needed to confirm that the success transition works. Task 6.4 will build the complete Check Inbox UI.
+5. Handle System Errors
+
+When the Server Action returns { success: false, error }:
+- Keep the user on the Forgot Password form.
+- Display the returned safe error using the project's existing toast notification system.
+- Do not show raw Supabase errors.
+- Do not switch to the Check Inbox state.
+- Allow the user to try again.
+If an unexpected client-side exception occurs, show a safe generic error notification and restore the form's normal state.
+
+6. Preserve Existing UI
+- Keep the shared Auth Layout.
+- Preserve the existing logo, background, responsive design, and light/dark themes.
+- Preserve the Back to Login link.
+- Do not redesign the Forgot Password card.
+- Do not introduce unnecessary components or dependencies.
+Scope Restrictions:
+- Do not implement the complete Check Inbox design. That is Task 6.4.
+- Do not implement the Resend Email button or cooldown. That is Task 6.5.
+- Do not add Google OAuth provider detection or database changes. That is Task 6.6.
+- Do not modify the Task 6.2 Server Action unless a genuine implementation defect is discovered. Report the issue before making unrelated changes.
+- Do not implement the Reset Password page or password update functionality.
+- Do not modify existing login, registration, or Google OAuth functionality.
+
+Verification Requirements:
+1. Confirm that the form imports the existing resetPasswordRequest action.
+2. Confirm that the submitted email is passed correctly.
+3. Confirm that invalid or empty input does not call the Server Action.
+4. Confirm that the button displays Sending... during submission.
+5. Confirm that the button is disabled during submission.
+6. Confirm that duplicate submissions are prevented.
+7. Confirm that a successful response triggers the Check Inbox state transition without page navigation.
+8. Confirm that a system error displays a toast and keeps the form visible.
+9. Confirm that the loading state is restored after success or failure.
+10. Run relevant TypeScript and ESLint checks.
+Important: Do not claim that an actual email was delivered unless it has been verified separately.
+
+Expected Output:
+- Forgot Password form connected to the Task 6.2 Server Action.
+- Correct loading and submission behaviour.
+- Successful requests trigger the Check Inbox state transition.
+- System errors display safe toast notifications.
+- Existing UI and authentication functionality remain unchanged.
 
 ---
 
 ### Task 6.4 — Build Check Inbox state
 
 Goal:
-After form submission, swap card content to the Check Inbox screen.
+
+Build the complete Check Inbox state that appears after a successful Forgot Password request.
+
+The Check Inbox content must replace the Enter Email form inside the existing authentication card without navigating to another page.
 
 Requirements:
-- No page navigation — card content swaps in place
-- Show: envelope icon
-- Show: "Check your inbox!" title
-- Show: "We sent a password reset link to:" + email in bold
-- Show: "Link expires in 1 hour."
-- Show: Resend Email button (Task 6.5)
-- Show: "← Back to Login" link → `/login`
 
-Output:
-Card swaps to Check Inbox state after form submission
+1. Implement the Check Inbox State
+
+Use the success state and submitted email stored in Task 6.3.
+
+Display the Check Inbox content inside the existing Forgot Password card.
+
+Do not navigate to a new route.
+
+Preserve the shared Auth Layout and surrounding page structure.
+
+Do not reload the page.
+
+2. Check Inbox Design
+
+Display the following elements:
+
+A suitable envelope/mail icon using the project's existing icon library.
+
+Title: Check your inbox!
+
+Description: We sent a password reset link to:
+
+Display the submitted email address in bold.
+
+Supporting text: Link expires in 1 hour.
+
+A Resend Email button for Task 6.5.
+
+A ← Back to Login link pointing to /login.
+
+Use the existing Opero design system, spacing, typography, button styles, and colours.
+
+3. Email Display
+
+Display the exact email address submitted in Task 6.3.
+
+Keep the email visually distinct using bold text.
+
+Handle long email addresses without breaking the card layout.
+
+Do not expose any authentication tokens or sensitive information.
+
+4. Back to Login Navigation
+
+The Back to Login link must navigate to /login.
+
+It must work from the Check Inbox state.
+
+Use the project's existing navigation conventions.
+
+5. Resend Button Placeholder
+
+Display the Resend Email button.
+
+Keep it visually consistent with the authentication design.
+
+Do not implement its functionality or countdown yet. That is Task 6.5.
+
+6. Responsive and Theme Support
+
+Support desktop, tablet, and mobile layouts.
+
+Maintain light and dark mode.
+
+Keep the authentication card as the primary focus.
+
+Ensure the icon, text, email address, and buttons remain properly aligned.
+
+Avoid horizontal overflow.
+
+Scope Restrictions:
+
+Do not modify the Task 6.2 Server Action.
+
+Do not change the Task 6.3 submission logic unless necessary to integrate the Check Inbox state.
+
+Do not implement the Resend Email functionality or cooldown. That is Task 6.5.
+
+Do not add Google OAuth detection or profile database changes. That is Task 6.6.
+
+Do not implement the Reset Password page.
+
+Do not change unrelated authentication pages or shared components.
+
+Verification Requirements:
+
+Submit the Forgot Password form with a valid email.
+
+Confirm that the Check Inbox state replaces the Enter Email form.
+
+Confirm that no page navigation occurs.
+
+Confirm that the correct submitted email appears in bold.
+
+Confirm that the title and supporting text display correctly.
+
+Confirm that the Back to Login link navigates to /login.
+
+Confirm that the Resend Email button is visible.
+
+Verify light mode and dark mode.
+
+Verify mobile and desktop layouts.
+
+Run relevant TypeScript and ESLint checks.
+
+Important: A displayed Check Inbox state only confirms that the request was accepted without a reported error. It does not prove that an email was delivered.
+
+Expected Output:
+
+Complete Check Inbox state.
+
+Smooth in-place transition from the Enter Email state.
+
+Correct email display.
+
+Working Back to Login navigation.
+
+Resend button displayed and ready for Task 6.5.
 
 ---
 
 ### Task 6.5 — Add Resend Reset Email button
 
 Goal:
-Allow users to resend the password reset email.
+
+Implement the Resend Email functionality in the Check Inbox state.
+
+Users must be able to request another password reset email, with a 60-second cooldown to prevent repeated requests.
 
 Requirements:
-- Same behaviour as Task 4.8 (60 second cooldown)
-- After clicking: disabled + countdown "Resend available in Xs"
-- At 0: button becomes active again
-- On resend: calls resetPasswordRequest server action again
-- Show success feedback: "Email sent!"
 
-Output:
-Resend button works with 60 second cooldown
+1. Connect the Resend Button
 
+Use the existing Resend Email button created in Task 6.4.
+
+Reuse the resetPasswordRequest Server Action from Task 6.2.
+
+Use the submitted email address already stored in the Check Inbox state.
+
+Do not ask the user to enter the email address again.
+
+Do not create another Server Action or Supabase client.
+
+2. Implement the Cooldown
+
+After the user clicks Resend Email, disable the button.
+
+Start a 60-second countdown.
+
+Display the remaining time using:
+
+Resend available in 60s
+
+Update the countdown once per second.
+
+Continue decreasing until it reaches zero.
+
+At zero, restore the button to its active state and display Resend Email.
+
+Prevent duplicate clicks and multiple simultaneous countdowns.
+
+3. Countdown Implementation
+
+Use the project's existing React and Next.js conventions.
+
+Use a suitable React state and effect approach for the countdown.
+
+Clean up any interval or timeout when the component unmounts.
+
+Prevent multiple intervals from running simultaneously.
+
+Ensure the countdown does not continue incorrectly after the Check Inbox component is removed.
+
+4. Call the Server Action
+
+When the user clicks the enabled Resend Email button:
+
+Call resetPasswordRequest with the stored submitted email.
+
+Disable the button immediately.
+
+Start the 60-second cooldown.
+
+Prevent additional requests during the cooldown.
+
+Do not navigate away from the Check Inbox state.
+
+5. Handle Successful Responses
+
+When the Server Action returns { success: true }:
+
+Keep the user on the Check Inbox state.
+
+Show success feedback using the existing toast notification system.
+
+Display the message:
+
+Email sent!
+
+Do not clear the submitted email.
+
+Do not reset the cooldown prematurely.
+
+6. Handle System Errors
+
+When the Server Action returns { success: false, error }:
+
+Show the safe error using the existing toast notification system.
+
+Do not expose raw Supabase errors.
+
+Keep the user on the Check Inbox state.
+
+Restore the button and countdown appropriately so the user can retry without being trapped in a disabled state.
+
+7. Prevent Duplicate Requests
+
+Disable the button immediately when a request starts.
+
+Prevent rapid repeated clicks.
+
+Ensure only one resend request can be active at a time.
+
+Avoid creating multiple countdown timers.
+
+Scope Restrictions:
+
+Do not modify the original Task 6.2 Server Action unless a genuine defect is found.
+
+Do not redesign the Check Inbox state.
+
+Do not change the initial Forgot Password submission logic unnecessarily.
+
+Do not implement Google OAuth provider detection or database changes. That is Task 6.6.
+
+Do not implement the Reset Password page or password update functionality.
+
+Do not change unrelated authentication features.
+
+Verification Requirements:
+
+Submit a Forgot Password request and reach the Check Inbox state.
+
+Confirm that the Resend Email button is enabled initially.
+
+Click Resend Email.
+
+Confirm that the button becomes disabled immediately.
+
+Confirm that the countdown starts at approximately 60 seconds.
+
+Confirm that the countdown decreases once per second.
+
+Confirm that the button becomes active again at zero.
+
+Confirm that another click triggers another Server Action request.
+
+Confirm that successful resend displays Email sent!.
+
+Confirm that system errors display a safe toast.
+
+Confirm that duplicate clicks cannot trigger multiple simultaneous requests.
+
+Confirm that leaving the page does not leave an active timer behind.
+
+Run relevant TypeScript and ESLint checks.
+
+Important: Supabase may enforce its own password recovery rate limits. The UI cooldown must not be treated as a replacement for Supabase's server-side rate limiting.
+
+Expected Output:
+
+Working Resend Email button.
+
+60-second countdown.
+
+Correct disabled and enabled states.
+
+Success and error feedback.
+
+No duplicate requests or unmanaged timers.
 ---
 
 ### Task 6.6 — Handle Google OAuth user edge case
 
 Goal:
-Show a helpful message if a Google OAuth user tries to reset a password.
+
+Ensure that the Forgot Password flow handles both email/password accounts and Google OAuth accounts safely, without revealing the user's authentication provider or whether an account exists.
+
+Also, store the user's authentication provider information in the profiles table for potential future use, following the existing Opero database architecture.
 
 Requirements:
-- Do not attempt to detect Google OAuth users by email at the forgot password form level
-- Call resetPasswordRequest server action normally for all submitted emails
-- If the account uses Google OAuth, Supabase will not send a reset email — this is handled automatically
-- Store provider information (google / email) in the profiles table during registration so it can be checked safely in future sprints
-- For Sprint 1: after sending the reset request, show a generic message:
-  "If an account exists for this email, you will receive a reset link shortly."
-- This message works correctly for both email users and Google OAuth users without exposing which accounts exist
 
-Output:
-Google OAuth users see a clear message instead of a broken reset flow
+1. Keep Forgot Password Provider-Agnostic
 
+Do not detect Google OAuth users using their email address in the Forgot Password form.
+
+Do not query the profiles table or auth.users to identify the submitted email's provider.
+
+Do not introduce separate UI flows for Google and email/password accounts.
+
+All submitted email addresses must use the same resetPasswordRequest Server Action.
+
+Do not expose whether the account exists or which authentication provider it uses.
+
+2. Generic Confirmation Message
+
+After a successful Server Action response, display the same generic confirmation message for all submitted email addresses:
+
+If an account exists for this email, you will receive a reset link shortly.
+
+Use this message in the Check Inbox state.
+
+Do not display messages such as "Google account detected" or "This email is not registered".
+
+Do not show different confirmation messages based on the submitted email.
+
+Preserve the submitted email display, but do not reveal account or provider information.
+
+3. Understand Supabase OAuth Password Behaviour
+
+Do not assume that every Google OAuth account is automatically excluded from Supabase password recovery.
+
+Do not add custom logic to block password reset requests for Google accounts.
+
+Do not manually link identities or add passwords to OAuth accounts.
+
+Continue using resetPasswordForEmail() normally.
+
+Allow Supabase Auth to handle the reset request according to the account's available authentication methods and project configuration.
+
+4. Inspect Existing Profile Structure
+
+Before making database changes:
+
+Inspect the existing profiles table definition.
+
+Inspect the existing database migrations and the trigger that creates profile rows after Supabase user registration.
+
+Check how email/password registration and Google OAuth registration currently create profile records.
+
+Reuse the existing database structure and migration conventions.
+
+Do not create duplicate provider fields or modify unrelated profile columns.
+
+5. Store Authentication Provider Information
+
+If the existing schema does not already store this information:
+
+Add a suitable provider field to public.profiles using the project's existing migration approach.
+
+Use a clear name such as auth_provider.
+
+Store the authentication provider associated with the new user:
+
+email for email/password registration.
+
+google for Google OAuth registration.
+
+Obtain provider information from trusted Supabase Auth metadata on the server/database side, not from user-submitted form values.
+
+Update the existing profile-creation trigger/function so newly created profiles receive the correct provider value.
+
+Choose an appropriate default or nullable strategy based on the existing profile data and migration conventions.
+
+Handle existing profile records safely through an appropriate backfill or nullable migration strategy.
+
+Do not overwrite unrelated profile information.
+
+Do not expose provider metadata to unauthenticated clients.
+
+6. Database Security and Compatibility
+
+Preserve existing profile relationships and constraints.
+
+Preserve existing RLS policies.
+
+Do not expose Supabase service-role credentials.
+
+Do not add client-side permission to update another user's provider information.
+
+Do not break the existing registration trigger.
+
+Ensure email/password and Google OAuth registration continue creating profile rows correctly.
+
+Follow the existing migration and database change workflow.
+
+7. Keep the Reset Flow Unchanged
+
+The Forgot Password form must continue calling resetPasswordRequest.
+
+The same generic Check Inbox state must appear after a successful response.
+
+Resend functionality must continue working.
+
+Provider information must not be used to reveal account existence or change the user-facing confirmation message.
+
+Scope Restrictions:
+
+Do not implement a separate Google-specific Forgot Password page.
+
+Do not query user accounts by email from the Forgot Password form.
+
+Do not modify the Google OAuth login flow unnecessarily.
+
+Do not manually link Google and email identities.
+
+Do not modify password recovery tokens, email templates, or password expiry settings without a verified requirement.
+
+Do not implement the Reset Password page or password update functionality.
+
+Do not introduce unrelated database changes.
+
+Verification Requirements:
+
+Confirm that the Forgot Password form does not detect authentication providers.
+
+Confirm that all submitted emails use the same Server Action.
+
+Confirm that the generic confirmation message is displayed.
+
+Confirm that the message does not reveal whether an account exists or which provider it uses.
+
+Inspect the provider field and migration, if added.
+
+Confirm that new email/password registrations store email.
+
+Confirm that new Google OAuth registrations store google.
+
+Confirm that existing profile records remain valid.
+
+Confirm that the existing profile-creation trigger still works.
+
+Review RLS and permissions to ensure provider information is not exposed or improperly editable.
+
+Run relevant TypeScript, ESLint, and database migration checks.
+
+Important: Do not claim that a Google OAuth account cannot receive a reset email unless this behaviour has been verified for the actual Opero Supabase configuration. Do not make assumptions about provider-specific recovery behaviour.
+
+Expected Output:
+
+One provider-independent Forgot Password experience.
+
+A generic confirmation message for every submitted email.
+
+Provider information stored safely in profiles for future use, if not already available.
+
+Existing email/password and Google OAuth registration remain functional.
+
+No account-existence or provider information leakage.
 ---
 
 ### Task 6.7 — Test forgot password flow
 
 Goal:
-Confirm the complete forgot password flow works end to end.
 
-Test cases:
-- Submit valid email → card swaps to Check Inbox
-- Reset email arrives in inbox
-- Link in email is correct and includes token
-- Resend button works with 60 second cooldown
-- Google OAuth email → shows correct message
-- Back to Login link works from both states
+Verify that the complete Opero Forgot Password and Check Inbox flow works correctly, including Server Action integration, email delivery, resend functionality, generic confirmation messages, and navigation.
 
-Output:
-All forgot password test cases pass
+This is a testing and verification task. Do not introduce new features or make automatic code changes.
+
+Requirements:
+
+1. Test Forgot Password Page
+
+Open /forgot-password.
+
+Confirm that the Forgot Password form displays correctly.
+
+Confirm that the email input accepts user input.
+
+Confirm that the Send Reset Link button is visible.
+
+Confirm that the Back to Login link navigates to /login.
+
+Verify desktop and mobile layouts.
+
+Verify light and dark modes.
+
+2. Test Form Validation
+
+Test the following cases:
+
+Submit with an empty email address.
+
+Submit with an invalid email format.
+
+Enter a valid email address.
+
+Confirm that invalid submissions do not call the Server Action.
+
+Confirm that validation messages appear correctly.
+
+Confirm that correcting the email removes the relevant validation error.
+
+3. Test Loading State
+
+Submit a valid email address.
+
+Confirm that the button changes from Send Reset Link to Sending....
+
+Confirm that the button is disabled while the request is processing.
+
+Confirm that repeated clicks cannot trigger duplicate submissions.
+
+Confirm that the normal button state is restored after the request completes.
+
+4. Test Successful Request and Check Inbox State
+
+Using an existing email/password Opero account:
+
+Submit the account's registered email address.
+
+Confirm that the Server Action returns success.
+
+Confirm that the Check Inbox state replaces the original form without page navigation.
+
+Confirm that the submitted email appears correctly.
+
+Confirm that the generic confirmation message is displayed:
+
+If an account exists for this email, you will receive a reset link shortly.
+
+Confirm that the Back to Login link works.
+
+5. Test Email Delivery
+
+Check the registered email address's inbox.
+
+Check the spam/junk folder if the message is not visible.
+
+Confirm that a password reset email arrives.
+
+Confirm that the email contains a working reset link.
+
+Confirm that the link points to the configured Opero /reset-password destination.
+
+Confirm that the link contains the recovery information required by the configured Supabase PKCE flow.
+
+Confirm that the link has not expired when tested.
+
+Do not expose or share recovery tokens, verification codes, or complete private reset URLs in the test report.
+
+6. Test an Unregistered Email
+
+Submit an email address that does not belong to an Opero account.
+
+Confirm that the user receives the same generic Check Inbox state.
+
+Confirm that no account-existence information is displayed.
+
+Confirm that Supabase does not send a reset email for an unknown account.
+
+Confirm that no new Opero account is created.
+
+7. Test Resend Email Functionality
+
+Reach the Check Inbox state.
+
+Confirm that the Resend Email button is enabled.
+
+Click the button.
+
+Confirm that the button becomes disabled immediately.
+
+Confirm that the 60-second countdown starts.
+
+Verify that the displayed countdown decreases once per second.
+
+Confirm that the button becomes active again when the countdown reaches zero.
+
+Click again and confirm that another request is initiated.
+
+Confirm that successful resend displays Email sent!.
+
+Confirm that system errors display safe feedback.
+
+Confirm that multiple requests cannot be triggered simultaneously.
+
+8. Test Google OAuth Account Behaviour
+
+Use an existing Google OAuth account associated with Opero.
+
+Submit its email address through the same Forgot Password form.
+
+Confirm that the same generic Check Inbox state appears.
+
+Confirm that the UI does not identify the Google provider.
+
+Confirm that no account-existence information is revealed.
+
+Observe the actual Supabase email behaviour without assuming that every Google account is excluded from password recovery.
+
+Do not manually link identities or modify the account during this test.
+
+9. Test Back to Login Navigation
+
+Test the Back to Login link from:
+
+The Enter Email state.
+
+The Check Inbox state.
+
+Confirm that both navigate to /login correctly.
+
+10. Test Error Handling
+
+Test a genuine system or network failure where practical.
+
+Confirm that a safe error notification appears.
+
+Confirm that the user remains on the appropriate page.
+
+Confirm that loading states are restored.
+
+Confirm that raw Supabase errors and sensitive information are not displayed.
+
+Confirm that the user can retry after an error.
+
+11. Test Provider Information (If Implemented in Task 6.6)
+
+Confirm that new email/password registrations store email.
+
+Confirm that new Google OAuth registrations store google.
+
+Confirm that existing profile records remain valid.
+
+Confirm that the existing profile-creation trigger works.
+
+Confirm that provider information is not exposed to unauthenticated users or improperly editable by clients.
+
+12. Regression Testing
+
+Confirm that existing authentication functionality still works:
+
+Email/password login.
+
+Google OAuth login.
+
+Registration.
+
+Email verification.
+
+Login and registration authenticated-user redirects.
+
+Existing shared authentication components.
+
+Forgot Password and Check Inbox responsive layouts.
+
+Testing Report Format:
+
+Record every test using one of the following statuses:
+
+PASS — Actually tested and working.
+
+FAIL — Tested and not working.
+
+NOT TESTED — Not executed yet.
+
+BLOCKED — Cannot test because of an external configuration or account limitation.
+
+For every failed or blocked test, include:
+
+Test case number.
+
+Expected behaviour.
+
+Actual behaviour.
+
+Error message, if any.
+
+Likely cause, if identifiable.
+
+Whether the issue appears to be code-related or configuration-related.
+
+Include a final summary containing:
+
+Total tests.
+
+Passed tests.
+
+Failed tests.
+
+Not-tested cases.
+
+Blocked cases.
+
+Remaining issues.
+
+Scope Restrictions:
+
+This is a verification-only task.
+
+Do not modify source code automatically.
+
+Do not fix issues without reporting them first and receiving approval.
+
+Do not modify Supabase settings or database configuration.
+
+Do not change existing authentication functionality.
+
+Do not implement the Reset Password page or password update flow. That belongs to the next priority.
+
+Do not begin unrelated tasks.
+
+Expected Output:
+
+A complete Forgot Password testing report.
+
+Actual browser and email test results clearly separated from code-inspection findings.
+
+All failures and blockers documented.
+
+Confirmation of which test cases have genuinely passed.
+
+No unapproved source-code or Supabase configuration changes.
 
 ---
 
