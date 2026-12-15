@@ -93,18 +93,18 @@ function CheckInboxState({ email }: CheckInboxStateProps) {
       {toast ? (
         <div
           role="status"
-          className={`fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border px-4 py-3 text-sm font-medium shadow-sm ${
+          className={`fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium shadow-sm ${
             toast.type === "success"
-              ? "border-green-200 bg-white text-green-600 dark:border-green-900 dark:bg-[#1E293B] dark:text-green-400"
-              : "border-red-200 bg-white text-red-600 dark:border-red-900 dark:bg-[#1E293B] dark:text-red-400"
+              ? "text-green-600 dark:text-green-400"
+              : "text-destructive"
           }`}
         >
           {toast.message}
         </div>
       ) : null}
       <div className="flex flex-col items-center gap-4 text-center">
-        <div className="flex size-12 items-center justify-center rounded-full bg-[#3B82F6]/10">
-          <Mail className="size-6 text-[#3B82F6]" aria-hidden="true" />
+        <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+          <Mail className="size-6 text-primary" aria-hidden="true" />
         </div>
 
         <div className="flex w-full flex-col gap-2">
@@ -126,7 +126,7 @@ function CheckInboxState({ email }: CheckInboxStateProps) {
             onClick={() => {
               void handleResendEmail();
             }}
-            className="w-full bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
           >
             {cooldownSeconds > 0
               ? `Resend available in ${cooldownSeconds}s`
@@ -136,7 +136,7 @@ function CheckInboxState({ email }: CheckInboxStateProps) {
 
         <Link
           href="/login"
-          className="text-sm font-medium text-[#3B82F6] hover:text-[#2563EB] hover:underline"
+          className="text-sm font-medium text-primary hover:text-primary-hover hover:underline"
         >
           ← Back to Login
         </Link>
@@ -213,7 +213,7 @@ export function ForgotPasswordForm() {
       {errorToast ? (
         <div
           role="status"
-          className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm font-medium text-red-600 shadow-sm dark:border-red-900 dark:bg-[#1E293B] dark:text-red-400"
+          className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-destructive shadow-sm"
         >
           {errorToast}
         </div>
@@ -248,7 +248,7 @@ export function ForgotPasswordForm() {
           type="submit"
           size="lg"
           disabled={isSubmitting}
-          className="w-full bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+          className="w-full bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
         >
           {isSubmitting ? "Sending..." : "Send Reset Link"}
         </Button>
@@ -256,7 +256,7 @@ export function ForgotPasswordForm() {
         <p className="text-center">
           <Link
             href="/login"
-            className="text-sm font-medium text-[#3B82F6] hover:text-[#2563EB] hover:underline"
+            className="text-sm font-medium text-primary hover:text-primary-hover hover:underline"
           >
             ← Back to Login
           </Link>

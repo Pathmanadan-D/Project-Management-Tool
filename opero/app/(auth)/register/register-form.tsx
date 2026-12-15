@@ -89,7 +89,7 @@ function FieldErrorMessage({ id, message }: FieldErrorMessageProps) {
   }
 
   return (
-    <p id={id} className="text-xs font-medium text-red-500" role="alert">
+    <p id={id} className="text-xs font-medium text-destructive" role="alert">
       {message}
     </p>
   );
@@ -152,8 +152,8 @@ function CheckInboxState({ email, onUseDifferentEmail }: CheckInboxStateProps) {
 
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <div className="flex size-12 items-center justify-center rounded-full bg-[#3B82F6]/10">
-        <Mail className="size-6 text-[#3B82F6]" aria-hidden="true" />
+      <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+        <Mail className="size-6 text-primary" aria-hidden="true" />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -176,7 +176,7 @@ function CheckInboxState({ email, onUseDifferentEmail }: CheckInboxStateProps) {
           size="lg"
           disabled={isResendDisabled}
           onClick={handleResendEmail}
-          className="w-full bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+          className="w-full bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
         >
           {cooldownSeconds > 0
             ? `Resend available in ${cooldownSeconds}s`
@@ -185,7 +185,9 @@ function CheckInboxState({ email, onUseDifferentEmail }: CheckInboxStateProps) {
         {resendFeedback ? (
           <p
             className={`text-xs font-medium ${
-              resendFeedback.type === "success" ? "text-green-500" : "text-red-500"
+              resendFeedback.type === "success"
+                ? "text-green-600 dark:text-green-400"
+                : "text-destructive"
             }`}
             role="status"
           >
@@ -197,7 +199,7 @@ function CheckInboxState({ email, onUseDifferentEmail }: CheckInboxStateProps) {
       <button
         type="button"
         onClick={onUseDifferentEmail}
-        className="text-sm font-medium text-[#3B82F6] hover:text-[#2563EB] hover:underline"
+        className="text-sm font-medium text-primary hover:text-primary-hover hover:underline"
       >
         ← Use a different email
       </button>
@@ -380,7 +382,7 @@ export function RegisterForm() {
     {googleErrorToast ? (
       <div
         role="status"
-        className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm font-medium text-red-600 shadow-sm dark:border-red-900 dark:bg-[#1E293B] dark:text-red-400"
+        className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-destructive shadow-sm"
       >
         {googleErrorToast}
       </div>
@@ -491,7 +493,9 @@ export function RegisterForm() {
         {hasStartedConfirmPassword ? (
           <p
             className={`flex items-center gap-1.5 text-xs font-medium ${
-              doPasswordsMatch ? "text-green-500" : "text-red-500"
+              doPasswordsMatch
+                ? "text-green-600 dark:text-green-400"
+                : "text-destructive"
             }`}
             aria-live="polite"
           >
@@ -536,7 +540,7 @@ export function RegisterForm() {
             I agree to the{" "}
             <Link
               href="/terms-of-service"
-              className="font-medium text-[#3B82F6] hover:text-[#2563EB] hover:underline"
+              className="font-medium text-primary hover:text-primary-hover hover:underline"
             >
               Terms of Service
             </Link>
@@ -550,12 +554,12 @@ export function RegisterForm() {
           type="submit"
           size="lg"
           disabled={isSubmitting}
-          className="w-full bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+          className="w-full bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
         >
           {isSubmitting ? "Creating account..." : "Create Account"}
         </Button>
         {serverError ? (
-          <p className="text-xs font-medium text-red-500" role="alert">
+          <p className="text-xs font-medium text-destructive" role="alert">
             {serverError}
           </p>
         ) : null}
@@ -587,7 +591,7 @@ export function RegisterForm() {
         Already have an account?{" "}
         <Link
           href="/login"
-          className="font-medium text-[#3B82F6] hover:text-[#2563EB] hover:underline"
+          className="font-medium text-primary hover:text-primary-hover hover:underline"
         >
           Sign In
         </Link>

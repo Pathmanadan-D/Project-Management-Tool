@@ -14,22 +14,22 @@ const PASSWORD_STRENGTH_PRESENTATION: Record<
 > = {
   weak: {
     label: "Weak",
-    barClassName: "bg-red-500",
-    labelClassName: "text-red-500",
+    barClassName: "bg-destructive",
+    labelClassName: "text-destructive",
     widthClassName: "w-1/3",
     value: 1,
   },
   medium: {
     label: "Medium",
-    barClassName: "bg-yellow-500",
-    labelClassName: "text-yellow-500",
+    barClassName: "bg-yellow-500 dark:bg-yellow-400",
+    labelClassName: "text-yellow-600 dark:text-yellow-400",
     widthClassName: "w-2/3",
     value: 2,
   },
   strong: {
     label: "Strong",
-    barClassName: "bg-green-500",
-    labelClassName: "text-green-500",
+    barClassName: "bg-green-600 dark:bg-green-500",
+    labelClassName: "text-green-600 dark:text-green-400",
     widthClassName: "w-full",
     value: 3,
   },

@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function DashboardPage() {
   return (
@@ -7,9 +8,12 @@ export default function DashboardPage() {
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           Dashboard — Coming in Sprint 2
         </h1>
-        <Button type="button" variant="outline">
-          Logout
-        </Button>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <Button type="button" variant="outline">
+            Logout
+          </Button>
+        </div>
       </div>
     </div>
   );

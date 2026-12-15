@@ -65,7 +65,7 @@ function FieldErrorMessage({ id, message }: FieldErrorMessageProps) {
   }
 
   return (
-    <p id={id} className="text-xs font-medium text-red-500" role="alert">
+    <p id={id} className="text-xs font-medium text-destructive" role="alert">
       {message}
     </p>
   );
@@ -212,7 +212,7 @@ export function LoginForm() {
       {googleErrorToast ? (
         <div
           role="status"
-          className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-red-200 bg-white px-4 py-3 text-sm font-medium text-red-600 shadow-sm dark:border-red-900 dark:bg-[#1E293B] dark:text-red-400"
+          className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-destructive shadow-sm"
         >
           {googleErrorToast}
         </div>
@@ -244,7 +244,7 @@ export function LoginForm() {
             <Label htmlFor="password">Password</Label>
             <Link
               href="/forgot-password"
-              className="text-xs font-medium text-[#3B82F6] hover:text-[#2563EB] hover:underline"
+              className="text-xs font-medium text-primary hover:text-primary-hover hover:underline"
             >
               Forgot Password?
             </Link>
@@ -294,12 +294,12 @@ export function LoginForm() {
             type="submit"
             size="lg"
             disabled={isSubmitting || isGoogleAuthInProgress}
-            className="w-full bg-[#3B82F6] text-white hover:bg-[#2563EB] disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
           >
             {isSubmitting ? "Signing in..." : "Sign In"}
           </Button>
           {serverError ? (
-            <p className="text-xs font-medium text-red-500" role="alert">
+            <p className="text-xs font-medium text-destructive" role="alert">
               {serverError}
             </p>
           ) : null}
@@ -333,7 +333,7 @@ export function LoginForm() {
           Don&apos;t have an account?{" "}
           <Link
             href="/register"
-            className="font-medium text-[#3B82F6] hover:text-[#2563EB] hover:underline"
+            className="font-medium text-primary hover:text-primary-hover hover:underline"
           >
             Sign Up
           </Link>
