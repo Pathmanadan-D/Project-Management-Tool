@@ -111,8 +111,8 @@ Never skip a priority. Never combine tasks into one prompt.
 - [x] Task 6.3 — Connect form to server action
 - [x] Task 6.4 — Build Check Inbox state
 - [x] Task 6.5 — Add Resend Reset Email button
-- [ ] Task 6.6 — Handle Google OAuth user edge case
-- [ ] Task 6.7 — Test forgot password flow
+- [x] Task 6.6 — Handle Google OAuth user edge case
+- [x] Task 6.7 — Test forgot password flow
 
 ---
 

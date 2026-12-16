@@ -12,6 +12,52 @@ const GENERIC_CLIENT_ERROR = "Something went wrong. Please try again.";
 const RESEND_COOLDOWN_SECONDS = 60;
 const RESEND_SUCCESS_MESSAGE = "Email sent!";
 
+interface ForgotPasswordFormErrors {
+  email?: string;
+}
+
+function isValidEmailFormat(email: string): boolean {
+  const atIndex = email.indexOf("@");
+  if (atIndex <= 0) {
+    return false;
+  }
+
+  const domain = email.slice(atIndex + 1);
+  const domainParts = domain.split(".");
+
+  return domainParts.length >= 2 && domainParts.every((part) => part.length > 0);
+}
+
+function getForgotPasswordFormErrors(email: string): ForgotPasswordFormErrors {
+  const errors: ForgotPasswordFormErrors = {};
+  const trimmedEmail = email.trim();
+
+  if (!trimmedEmail) {
+    errors.email = "Email address is required.";
+  } else if (!isValidEmailFormat(trimmedEmail)) {
+    errors.email = "Please enter a valid email address.";
+  }
+
+  return errors;
+}
+
+interface FieldErrorMessageProps {
+  id: string;
+  message: string | undefined;
+}
+
+function FieldErrorMessage({ id, message }: FieldErrorMessageProps) {
+  if (!message) {
+    return null;
+  }
+
+  return (
+    <p id={id} className="text-xs font-medium text-destructive" role="alert">
+      {message}
+    </p>
+  );
+}
+
 interface CheckInboxStateProps {
   email: string;
 }
@@ -22,7 +68,10 @@ interface ToastState {
 }
 
 function CheckInboxState({ email }: CheckInboxStateProps) {
-  const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
+  // Cooldown begins as soon as Check Inbox appears after the initial send.
+  const [cooldownSeconds, setCooldownSeconds] = useState<number>(
+    RESEND_COOLDOWN_SECONDS
+  );
   const [isResending, setIsResending] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const isResendInProgressRef = useRef<boolean>(false);
@@ -57,7 +106,11 @@ function CheckInboxState({ email }: CheckInboxStateProps) {
   }, [toast]);
 
   async function handleResendEmail(): Promise<void> {
-    if (isResendInProgressRef.current || cooldownSeconds > 0) {
+    if (
+      isResendInProgressRef.current ||
+      isResending ||
+      cooldownSeconds > 0
+    ) {
       return;
     }
 
@@ -70,17 +123,20 @@ function CheckInboxState({ email }: CheckInboxStateProps) {
       const result = await resetPasswordRequest({ email });
 
       if (result.success) {
+        setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
         setToast({ type: "success", message: RESEND_SUCCESS_MESSAGE });
         return;
       }
 
-      setCooldownSeconds(0);
+      // Keep cooldown active on failure (including rate limits) so rapid retries
+      // cannot immediately call the Server Action again.
+      setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
       setToast({ type: "error", message: result.error });
     } catch {
       console.error(
         "handleResendEmail forgot password error: unexpected client failure"
       );
-      setCooldownSeconds(0);
+      setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
       setToast({ type: "error", message: GENERIC_CLIENT_ERROR });
     } finally {
       isResendInProgressRef.current = false;
@@ -112,7 +168,8 @@ function CheckInboxState({ email }: CheckInboxStateProps) {
             Check your inbox!
           </h1>
           <p className="text-sm text-muted-foreground">
-            We sent a password reset link to:
+            If an account exists for this email, you will receive a reset link
+            shortly.
           </p>
           <p className="break-all text-sm font-bold text-foreground">{email}</p>
           <p className="text-xs text-muted-foreground">Link expires in 1 hour.</p>
@@ -148,6 +205,8 @@ function CheckInboxState({ email }: CheckInboxStateProps) {
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState<string>("");
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState<boolean>(false);
+  const [fieldErrors, setFieldErrors] = useState<ForgotPasswordFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorToast, setErrorToast] = useState<string | null>(null);
   const isSubmittingRef = useRef<boolean>(false);
@@ -166,6 +225,14 @@ export function ForgotPasswordForm() {
     };
   }, [errorToast]);
 
+  function updateFieldErrors(nextEmail: string): void {
+    if (!hasAttemptedSubmit) {
+      return;
+    }
+
+    setFieldErrors(getForgotPasswordFormErrors(nextEmail));
+  }
+
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>
   ): Promise<void> {
@@ -176,10 +243,13 @@ export function ForgotPasswordForm() {
     }
 
     setErrorToast(null);
+    setHasAttemptedSubmit(true);
 
     const trimmedEmail = email.trim();
+    const nextFieldErrors = getForgotPasswordFormErrors(email);
+    setFieldErrors(nextFieldErrors);
 
-    if (!trimmedEmail) {
+    if (Object.keys(nextFieldErrors).length > 0) {
       return;
     }
 
@@ -238,10 +308,15 @@ export function ForgotPasswordForm() {
             autoComplete="email"
             value={email}
             onChange={(event) => {
-              setEmail(event.target.value);
+              const nextEmail = event.target.value;
+              setEmail(nextEmail);
+              updateFieldErrors(nextEmail);
             }}
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? "email-error" : undefined}
             className="h-10"
           />
+          <FieldErrorMessage id="email-error" message={fieldErrors.email} />
         </div>
 
         <Button
