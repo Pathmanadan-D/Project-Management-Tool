@@ -3848,151 +3848,1666 @@ No unapproved source-code or Supabase configuration changes.
 
 ## Priority 7 — Reset Password Module
 
+### **Module Overview**
+
+**Goal:**
+
+Implement a complete, secure, and user-friendly password reset flow that allows eligible Opero users to create a new password after opening a valid password recovery link sent through Supabase Auth.
+
+This module continues the Forgot Password functionality implemented in Priority 6\.
+
+### **Existing Dependencies**
+
+Reuse the existing:
+
+* Next.js App Router architecture.  
+* TypeScript configuration.  
+* Supabase server and browser clients.  
+* Supabase Auth password recovery functionality.  
+* Existing PKCE authentication flow.  
+* Existing authentication callback route.  
+* Shared Auth Layout.  
+* PasswordInput component.  
+* PasswordStrengthBar component.  
+* Registration password validation patterns.  
+* Authentication error handling patterns.  
+* Toast notification system.  
+* Global light and dark theme configuration.  
+* Opero design tokens and typography.
+
+### **Expected User Flow**
+
+1. User opens the Forgot Password page.  
+2. User submits a registered email address.  
+3. Supabase sends a password recovery email.  
+4. User opens the recovery link.  
+5. The application processes and validates the recovery information.  
+6. A valid recovery context allows the Reset Password form to be displayed.  
+7. User enters and confirms a new password.  
+8. Client-side validation passes.  
+9. Server-side validation and recovery authorization pass.  
+10. Supabase updates the user's password.  
+11. The application clears the recovery authorization and ends the current recovery session.  
+12. A success message is displayed.  
+13. After two seconds, the user is redirected to `/login`.  
+14. User logs in using the new password.
+
+If the recovery link is expired, invalid, already used, or cannot establish an authorized recovery context, the application must prevent password updates and display the appropriate recovery error state.
+
+### **General Implementation Rules**
+
+* Read `context.md`, `rules.md`, `current-task.md`, and the relevant existing implementation before starting.  
+* Follow the existing Opero architecture and coding conventions.  
+* Implement only the currently assigned task.  
+* Do not automatically implement subsequent tasks.  
+* Reuse existing components and utilities wherever practical.  
+* Do not create duplicate authentication clients or unnecessary abstractions.  
+* Preserve existing Registration, Login, Forgot Password, and Google OAuth functionality.  
+* Maintain compatibility with existing light and dark themes.  
+* Do not modify the database schema or `profiles` table.  
+* Do not modify Supabase configuration without explicit approval.  
+* If manual Supabase configuration is required, report the exact requirement and reason before proceeding.  
+* Do not expose passwords, recovery tokens, authorization codes, access tokens, refresh tokens, or sensitive authentication information.  
+* Never store passwords in localStorage, sessionStorage, cookies, URLs, or application logs.  
+* Do not use the Supabase service role key for user password recovery.  
+* Do not bypass recovery authorization for testing convenience.  
+* Report existing unrelated errors without automatically fixing them.   
+* Clearly report completed work, changed files, testing results, and remaining limitations.
+
+
 ---
 
 ### Task 7.1 — Build Reset Password UI
 
-Goal:
-Build the visual reset password form. No backend connection yet.
+**Goal:**
 
-Requirements:
-Fields:
-- New Password input with eye toggle + strength bar (reuse PasswordStrengthBar)
-- Confirm New Password input with eye toggle + match indicator
-- Reset Password button
+Build the visual Reset Password form using existing Opero authentication components and design patterns.
 
-Additional:
-- "Create new password" title
-- Logo at top via shared Auth Layout
+This task is UI-only. Do not connect the form to Supabase or implement recovery-token processing.
 
-Design:
-- Reuse PasswordInput and PasswordStrengthBar from `/features/auth/components`
+**Route:**
 
-Design:
-- Reuse shared Auth Layout
-- Include subtle background illustration or gradient pattern
-- Illustration must not distract from the form
-- Maintain professional SaaS appearance
-- Works in both light and dark mode
-- Auth card remains the primary focus
+* `/reset-password`
 
-Output:
-Reset Password form renders correctly. All elements visible. No backend connection yet.
+**Requirements:**
+
+#### **1\. Page Structure**
+
+* Replace the existing Reset Password placeholder with the actual Reset Password interface.  
+* Reuse the existing shared Auth Layout.  
+* Display the Opero logo through the shared layout.  
+* Display the page title:  
+  "Create new password"  
+* Display a supporting subtitle:  
+  "Enter a strong new password to secure your account."  
+* Keep the authentication card as the primary visual focus.  
+* Do not introduce a separate navigation bar or duplicate theme toggle.
+
+#### **2\. New Password Field**
+
+* Display the label "New Password".  
+* Display an appropriate password placeholder.  
+* Reuse the existing PasswordInput component from `/features/auth/components`.  
+* Hide the password by default.  
+* Provide an eye icon to toggle password visibility.  
+* Ensure toggling visibility does not clear or modify the entered password.  
+* Reuse the existing PasswordStrengthBar component.  
+* Display password strength dynamically as the user types.  
+* Maintain consistency with the Registration form's strength indicator.
+
+#### **3\. Confirm New Password Field**
+
+* Display the label "Confirm New Password".  
+* Reuse the existing PasswordInput component.  
+* Hide the password by default.  
+* Provide an independent password visibility toggle.  
+* Reserve space for the password match indicator.  
+* Reuse the existing Registration match-indicator pattern where practical.  
+* Full match validation will be implemented in Task 7.2.
+
+#### **4\. Reset Password Button**
+
+* Display a primary button with the text "Reset Password".  
+* Use the existing Opero primary button styling.  
+* Maintain consistent button height, spacing, border radius, and typography.  
+* Prevent the UI-only form from performing a real password update.  
+* Do not display fake success messages.
+
+#### **5\. Design and Responsiveness**
+
+* Use existing Opero design tokens.  
+* Use the existing global font configuration.  
+* Maintain consistent spacing with Login, Registration, and Forgot Password pages.  
+* Reuse the shared authentication background illustration or gradient pattern.  
+* Ensure the background does not distract from the form.  
+* Support both desktop and mobile screen sizes.  
+* Prevent horizontal overflow on small screens.  
+* Ensure the form remains usable when validation messages are added later.  
+* Support light and dark modes.  
+* Ensure password strength indicators remain readable in both themes.
+
+#### **6\. Accessibility**
+
+* Associate input labels with their corresponding fields.  
+* Provide accessible names for password visibility buttons.  
+* Ensure visibility buttons use `type="button"` to avoid accidental form submission.  
+* Support keyboard navigation.  
+* Preserve visible keyboard focus states.  
+* Use appropriate password autocomplete attributes, including `new-password`.  
+* Do not communicate password strength using color alone.
+
+**Testing Requirements:**
+
+* Open `/reset-password`.  
+* Confirm the page renders without errors.  
+* Confirm all required fields and buttons are visible.  
+* Confirm both password visibility toggles work independently.  
+* Confirm the password strength indicator updates.  
+* Confirm the shared Auth Layout is reused.  
+* Confirm desktop and mobile layouts work.  
+* Confirm light and dark themes work.  
+* Confirm no real password update request is initiated.
+
+**Scope Restrictions:**
+
+* Do not implement client-side submission validation.  
+* Do not create the updatePassword Server Action.  
+* Do not process recovery tokens or authorization codes.  
+* Do not implement success, expired-link, or invalid-link states.  
+* Do not modify Supabase.  
+* Do not begin Task 7.2.
+
+**Expected Output:**
+
+* Reset Password form renders correctly.  
+* Existing reusable password components are integrated.  
+* Password visibility toggles and strength indicator work.  
+* Responsive layouts and themes work correctly.  
+* No backend password update functionality is connected.
+
 
 ---
 
 ### Task 7.2 — Add client-side validation
 
-Goal:
-Validate reset password fields before submission.
+**Goal:**
 
-Requirements:
-- New password: not empty, must be strong (8+ chars, uppercase, number, special char)
-- Confirm password: must match new password
-- Show inline errors on invalid submit
-- Real-time match indicator same as Task 4.3
+Implement complete client-side validation for the Reset Password form before connecting it to the backend.
 
-Output:
-Form validates correctly. Invalid submissions blocked with clear messages.
+Ensure password validation remains consistent with the Registration module.
+
+**Requirements:**
+
+#### **1\. New Password Validation**
+
+The new password must:
+
+* Not be empty.  
+* Contain at least eight characters.  
+* Contain at least one uppercase letter.  
+* Contain at least one number.  
+* Contain at least one special character.  
+* Satisfy the required Opero password strength policy.
+
+Inspect the existing Registration password validation implementation before adding new validation logic.
+
+Reuse existing password validation utilities where practical.
+
+If the existing strength indicator and actual password validation rules are inconsistent, report the inconsistency rather than silently changing the global password policy.
+
+Do not trim or otherwise silently modify the password.
+
+#### **2\. New Password Error Messages**
+
+Display appropriate inline validation messages.
+
+Examples:
+
+* Empty password:  
+  "New password is required."  
+* Password shorter than eight characters:  
+  "Password must contain at least 8 characters."  
+* Password missing required complexity:  
+  "Password must include an uppercase letter, a number, and a special character."
+
+Use the existing authentication form's error styling.
+
+* Display the message below the relevant input.  
+* Apply the existing error-border styling.  
+* Ensure messages remain readable in both themes.  
+* Avoid displaying unnecessary system-error toasts for ordinary field validation failures.
+
+#### **3\. Confirm New Password Validation**
+
+* Confirm New Password must not be empty.  
+* Confirm New Password must exactly match New Password.  
+* Comparison must be case-sensitive.  
+* Do not trim either password before comparing.
+
+Display appropriate inline messages:
+
+* Empty confirmation:  
+  "Please confirm your new password."  
+* Mismatched passwords:  
+  "Passwords do not match."
+
+#### **4\. Real-Time Match Indicator**
+
+Reuse the match-indicator behaviour implemented in Task 4.3.
+
+* Do not display a mismatch indicator before the user begins entering the confirmation password.  
+* Display a positive match indicator when both passwords match.  
+* Display a mismatch indicator when both passwords do not match.  
+* Update the indicator when either password changes.  
+* If the new password changes after confirmation, re-evaluate the match immediately.  
+* Matching passwords must not override the new password's strength requirements.
+
+#### **5\. Form Submission Validation**
+
+When the user clicks Reset Password:
+
+* Validate both fields.  
+* Display all relevant validation errors.  
+* Prevent submission if either field is invalid.  
+* Keep the user on the same form.  
+* Preserve entered values so the user can correct mistakes.  
+* Keep the Reset Password button enabled while idle so users can trigger validation.  
+* Do not require users to guess why a disabled button cannot be clicked.
+
+#### **6\. Validation Error Clearing**
+
+* Re-evaluate relevant validation errors when the user corrects an input.  
+* Clear an error when its validation requirement is satisfied.  
+* Remove the error border when the field becomes valid.  
+* Do not clear unrelated validation errors incorrectly.  
+* Avoid displaying unnecessary validation errors before the user interacts with the form.
+
+#### **7\. Password Strength Consistency**
+
+* PasswordStrengthBar must update as the user types.  
+* A visually strong password must still satisfy all required validation rules.  
+* Do not use the strength indicator as the only validation mechanism.  
+* Ensure the actual validation policy is consistent with Registration.
+
+**Testing Requirements:**
+
+Test the following cases:
+
+1. Both fields empty.  
+2. New Password empty.  
+3. Confirm New Password empty.  
+4. Password shorter than eight characters.  
+5. Password missing an uppercase letter.  
+6. Password missing a number.  
+7. Password missing a special character.  
+8. Weak password with matching confirmation.  
+9. Strong password with mismatched confirmation.  
+10. Strong password with matching confirmation.  
+11. Correcting an invalid password clears the relevant error.  
+12. Changing New Password after confirmation updates the match indicator.  
+13. Pressing Enter triggers the same validation as clicking Reset Password.  
+14. Invalid submissions are blocked.  
+15. Valid submissions pass client-side validation.
+
+**Scope Restrictions:**
+
+* Do not connect to Supabase.  
+* Do not implement the updatePassword Server Action.  
+* Do not display fake password-update success messages.  
+* Do not implement recovery-token validation.  
+* Do not modify existing Registration validation behaviour.  
+* Do not begin Task 7.3.
+
+**Expected Output:**
+
+* Reset Password fields validate correctly.  
+* Weak, empty, and mismatched passwords are blocked.  
+* Inline error messages and error borders work.  
+* Real-time password match indicator works.  
+* Valid passwords pass client-side validation.  
+* No backend password update is performed.
 
 ---
 
 ### Task 7.3 — Create updatePassword server action
 
-Goal:
-Create the server action that updates the user's password in Supabase.
+**Goal:**
+
+Create a secure, typed Server Action that updates the password of an appropriately authorized password recovery user through Supabase Auth.
+
+This task implements backend password-update logic. Do not connect the Reset Password form yet.
+
+**File:**
+
+* `/actions/auth/update-password.ts`
+
+Follow the existing project structure and import conventions.
+
+**Requirements:**
+
+#### **1\. Inspect Existing Recovery Architecture**
+
+Before implementation, inspect:
+
+* Existing Supabase server client.  
+* Existing Supabase browser client.  
+* Existing `resetPasswordRequest` Server Action.  
+* Existing `/auth/callback` route.  
+* Existing `/reset-password` route.  
+* Existing session and authentication helpers.  
+* Existing Supabase PKCE configuration and code-exchange implementation, where available.  
+* Existing password validation utilities.
+
+Determine how a password recovery link establishes a session in the current application.
+
+Do not assume that reaching `/reset-password` proves that the recovery link is valid.
+
+Do not assume that an existing authenticated session is necessarily a password recovery session.
+
+If the current recovery architecture cannot securely establish a recovery-specific authorization context, report the limitation and propose the required integration before enabling password updates.
+
+#### **2\. Server Action Structure**
+
+* Use `"use server"`.  
+* Export an asynchronous function named `updatePassword`.  
+* Accept the new password as a string.  
+* Use explicit TypeScript input and return types.  
+* Follow existing authentication Server Action conventions.  
+* Reuse the existing Supabase server client.
+
+Recommended result structure:
+
+* Success:  
+  `{ success: true }`  
+* Failure:  
+  `{ success: false, error: string, code: UpdatePasswordErrorCode }`
+
+Use a typed error-code union or equivalent discriminated result structure.
+
+Support meaningful application-level error categories, such as:
+
+* `VALIDATION_ERROR`  
+* `RECOVERY_REQUIRED`  
+* `RECOVERY_EXPIRED`  
+* `RECOVERY_INVALID`  
+* `PASSWORD_REJECTED`  
+* `RATE_LIMITED`  
+* `SESSION_ERROR`  
+* `SYSTEM_ERROR`
+
+Do not expose raw Supabase errors directly to the client.
+
+#### **3\. Server-Side Password Validation**
+
+Validate the password independently of client-side validation.
+
+The password must:
+
+* Be a string.  
+* Not be empty.  
+* Contain at least eight characters.  
+* Contain at least one uppercase letter.  
+* Contain at least one number.  
+* Contain at least one special character.  
+* Satisfy the existing Opero password policy.
+
+Reuse a shared validation utility where practical.
+
+Do not trust the client-side strength indicator.
+
+Do not trim, log, or silently modify the submitted password.
+
+If validation fails:
+
+* Return a safe validation error.  
+* Do not call `supabase.auth.updateUser()`.
+
+#### **4\. Recovery Authorization**
+
+Before updating the password:
+
+* Verify the current authenticated user using the existing server-side Supabase authentication mechanism.  
+* Verify that the request belongs to an authorized password recovery flow.  
+* Ensure the recovery authorization belongs to the same authenticated user and session.  
+* Ensure recovery authorization has not expired or been consumed.  
+* Reject requests without a valid recovery context.  
+* Reject ordinary authenticated sessions that do not have recovery authorization.  
+* Reject attempts to invoke the Server Action directly without recovery authorization.
+
+Recovery authorization must be established from a trustworthy, server-validated recovery flow.
+
+Do not trust:
+
+* A client-provided boolean.  
+* A query parameter such as `type=recovery`.  
+* A `next=/reset-password` parameter.  
+* The current page URL.  
+* A localStorage or sessionStorage flag.  
+* An unsigned cookie.  
+* The existence of an authenticated user alone.
+
+If the existing Supabase integration requires an application-level recovery authorization mechanism, use an appropriately protected server-controlled approach.
+
+Any recovery authorization must be:
+
+* Established only after trustworthy recovery verification.  
+* Bound to the authenticated user and relevant session.  
+* Short-lived.  
+* Protected against tampering.  
+* Invalidated after successful password reset.  
+* Inaccessible for arbitrary creation by the client.
+
+A successful generic PKCE code exchange alone must not be treated as proof of password recovery if the same exchange mechanism also handles OAuth or other authentication flows.
+
+If the current flow cannot distinguish these safely, stop and report the architectural blocker.
+
+Do not implement a weaker authorization mechanism simply to complete the task.
+
+#### **5\. Update Password Through Supabase**
+
+After password validation and recovery authorization pass:
+
+Call:
+
+`supabase.auth.updateUser({ password: newPassword })`
 
 Requirements:
-- Create `/actions/auth/update-password.ts`
-- Accept: new password
-- Call `supabase.auth.updateUser({ password: newPassword })`
-- Return `{ success: true }` on success
-- Return `{ success: false, error: string }` on failure
-- Handle expired token error
-- Use explicit TypeScript types
 
-Output:
-updatePassword server action exists and updates password correctly
+* Use the authenticated user's Supabase session.  
+* Do not accept a target user ID or email address from the client.  
+* Do not use administrative password-update APIs.  
+* Do not use the service role key.  
+* Do not update another user's password.  
+* Do not manually modify `auth.users`.  
+* Do not modify the `profiles` table.  
+* Do not modify authentication provider information.
+
+Return `{ success: true }` only when Supabase confirms that the password update succeeded.
+
+#### **6\. Error Handling**
+
+Handle relevant Supabase and application errors safely.
+
+Examples:
+
+* Missing recovery authorization.  
+* Missing or invalid authentication session.  
+* Expired recovery authorization.  
+* Invalid or unusable recovery information.  
+* Password rejected by Supabase.  
+* Password reuse rejection, if enforced.  
+* Rate-limit errors.  
+* Network failures.  
+* Unexpected system errors.
+
+Use actual supported Supabase error codes and verified recovery information where available.
+
+Do not classify every missing session as an expired link.
+
+Do not classify every unexpected error as an invalid token.
+
+When the exact cause cannot be determined, return an appropriate generic error.
+
+Suggested user-facing messages:
+
+* Validation:  
+  "Please enter a strong password that meets the password requirements."  
+* Recovery authorization required:  
+  "Please request a new password reset link."  
+* Expired recovery:  
+  "Your password reset session has expired."  
+* Invalid recovery:  
+  "This password reset link is invalid or can no longer be used."  
+* Password rejected:  
+  "Please choose a different password."  
+* Rate limit:  
+  "Too many requests. Please try again later."  
+* Unexpected error:  
+  "Unable to update your password right now. Please try again."
+
+#### **7\. Safe Logging**
+
+If server-side logging is required:
+
+* Log only safe diagnostic metadata.  
+* Use sanitized error codes and statuses.  
+* Do not log submitted passwords.  
+* Do not log complete recovery URLs.  
+* Do not log authorization codes.  
+* Do not log access or refresh tokens.  
+* Do not log raw authentication error objects containing sensitive information.
+
+#### **8\. Recovery Authorization Consumption**
+
+After a successful password update:
+
+* Invalidate the application-level recovery authorization, if one exists.  
+* Prevent reuse of the same recovery authorization.  
+* Ensure the authorization cannot be reused through direct Server Action invocation.  
+* Coordinate the recovery-session cleanup with Task 7.5.
+
+Do not invalidate a valid recovery authorization merely because client-side or server-side password validation failed.
+
+If concurrent requests can bypass single-use recovery authorization, report the issue and use an appropriate server-side safeguard before considering the flow secure.
+
+**Testing Requirements:**
+
+Verify through code inspection and available safe tests:
+
+* Server Action uses explicit TypeScript types.  
+* Invalid passwords are rejected before Supabase password update.  
+* Missing recovery authorization is rejected.  
+* Ordinary authenticated sessions cannot use the recovery-only action.  
+* Password update targets only the authenticated recovery user.  
+* Supabase errors are mapped to safe application errors.  
+* Sensitive information is not logged.  
+* No service role key is used.  
+* Recovery authorization cannot be reused after successful consumption.
+
+Actual end-to-end password updates will be verified after form integration.
+
+Do not change a real user's password merely to test this isolated task.
+
+**Scope Restrictions:**
+
+* Do not connect the Reset Password form to the Server Action.  
+* Do not implement success or redirect UI.  
+* Do not implement expired or invalid token UI.  
+* Do not modify Supabase configuration without approval.  
+* Do not change existing OAuth or Forgot Password behaviour.  
+* Do not implement unrelated account-settings password changes.  
+* Do not begin Task 7.4.
+
+**Expected Output:**
+
+* A typed and secure `updatePassword` Server Action exists.  
+* Server-side password validation is implemented.  
+* Password updates require appropriate recovery authorization.  
+* Supabase password update logic is implemented.  
+* Errors are handled safely.  
+* Any recovery architecture blockers are clearly documented.  
+* No form integration is performed yet.
 
 ---
 
 ### Task 7.4 — Connect form to server action
 
-Goal:
-Wire the reset password form to the updatePassword server action.
+**Goal:**
 
-Requirements:
-- Call server action on form submit (after validation passes)
-- Loading state: button text changes to "Resetting..." and is disabled
-- On success: show success message (Task 7.5)
-- On token expired error: show expired state (Task 7.6)
-- On invalid token: show invalid state (Task 7.7)
+Connect the Reset Password form to the `updatePassword` Server Action and integrate the existing Supabase recovery flow.
 
-Output:
-Form submits. Loading state works. Correct state shown based on result.
+Ensure only an appropriately authorized password recovery user can submit a new password.
 
+**Requirements:**
+
+#### **1\. Recovery Link Integration**
+
+Inspect the actual password recovery redirect generated by the existing Forgot Password implementation.
+
+Verify how the current Supabase recovery flow reaches Opero.
+
+For the existing PKCE flow:
+
+* Process the recovery authorization code using the existing callback architecture.  
+* Exchange the authorization code for a session using the appropriate Supabase mechanism.  
+* Ensure authentication cookies are written correctly through the existing SSR client.  
+* Verify that the resulting session is associated with an authorized recovery flow.  
+* Establish the trusted recovery authorization required by Task 7.3.  
+* Redirect to `/reset-password` after successful recovery processing.
+
+If the existing flow uses a different supported Supabase verification mechanism, preserve and correctly integrate that mechanism rather than mixing incompatible authentication flows.
+
+Do not create a second competing authentication callback.
+
+Do not blindly exchange the same authorization code more than once.
+
+Do not assume that all successful authorization-code exchanges represent password recovery.
+
+If secure recovery verification requires changes to the Supabase email template, redirect configuration, or recovery initiation architecture, report the requirement and obtain approval before making those changes.
+
+#### **2\. Recovery State Management**
+
+The Reset Password route must distinguish between the following states:
+
+* Checking recovery authorization.  
+* Valid recovery form.  
+* Submitting password update.  
+* Successful password update.  
+* Expired recovery.  
+* Invalid or missing recovery.  
+* Recoverable system error.
+
+Use an explicit state model or equivalent clear implementation.
+
+Do not rely on multiple conflicting boolean states.
+
+Ensure only one primary page state is displayed at a time.
+
+#### **3\. Initial Recovery Verification**
+
+When the Reset Password page loads:
+
+* Verify the trusted recovery authorization.  
+* Verify the corresponding Supabase session.  
+* Do not display an actionable password reset form before authorization is established.  
+* Display a suitable loading state while verification is in progress, if required.  
+* Prevent unauthorized users from submitting a password update.
+
+If the user opens `/reset-password` directly without valid recovery authorization:
+
+* Do not display an actionable Reset Password form.  
+* Transition to the invalid or missing recovery state.  
+* Do not update any password.
+
+An ordinary logged-in user must not gain access to the recovery-only form simply by opening the route.
+
+#### **4\. Recovery Information Handling**
+
+* Handle missing authorization codes.  
+* Handle malformed recovery information.  
+* Handle failed code exchanges.  
+* Handle expired recovery information.  
+* Handle already-used recovery links.  
+* Handle missing PKCE code verifier information.  
+* Handle session establishment failures.  
+* Handle network and system errors separately.
+
+Do not fabricate an expired-token result when the provider cannot distinguish expiration from invalidity or previous use.
+
+After recovery information has been processed, remove sensitive parameters from the visible application URL where practical.
+
+Do not place recovery credentials in client-side storage or application logs.
+
+#### **5\. Preserve Existing Authentication Behaviour**
+
+If the existing callback route is shared with Google OAuth or other authentication functionality:
+
+* Preserve all existing supported callback behaviours.  
+* Preserve normal Google login and registration.  
+* Preserve existing authentication redirects.  
+* Do not treat a normal OAuth callback as a password recovery callback.  
+* Restrict redirect destinations to safe, approved internal paths.  
+* Do not introduce open redirect vulnerabilities.
+
+#### **6\. Connect Form Submission**
+
+When the user submits the Reset Password form:
+
+* Run all client-side validation.  
+* Stop submission if validation fails.  
+* Confirm the form is in the valid recovery state.  
+* Call `updatePassword` with the new password only.  
+* Do not pass the confirmation password to the Server Action.  
+* Do not pass a target user ID or email address.  
+* Do not pass raw recovery tokens unnecessarily.
+
+#### **7\. Loading State**
+
+While the password update request is processing:
+
+* Change the Reset Password button text to:  
+  "Resetting..."  
+* Disable the Reset Password button.  
+* Prevent further form submissions.  
+* Prevent duplicate requests from repeated clicks or pressing Enter.  
+* Prevent password fields from changing during an active request, where appropriate.  
+* Preserve a consistent loading appearance in both themes.
+
+Use the existing authentication submission-guard pattern where practical.
+
+Do not rely solely on the visual disabled state to prevent duplicate requests.
+
+#### **8\. Handle Successful Response**
+
+When `updatePassword` returns success:
+
+* Stop the submission loading state.  
+* Transition to the success state.  
+* Prevent additional password update requests.  
+* Clear password values from component state.  
+* Prepare the recovery-session cleanup and redirect behaviour required by Task 7.5.
+
+Do not display a success state if Supabase did not confirm the password update.
+
+#### **9\. Handle Validation and Password Errors**
+
+When the Server Action returns a validation or password-policy error:
+
+* Keep the user on the Reset Password form.  
+* Display appropriate safe feedback.  
+* Restore the button state.  
+* Allow the user to correct the password.  
+* Preserve valid recovery authorization where appropriate.  
+* Do not incorrectly display an expired or invalid token state.
+
+#### **10\. Handle Recovery Errors**
+
+When a verified expiration error occurs:
+
+* Transition to the expired recovery state.
+
+When recovery information is invalid, missing, already used, or otherwise unusable:
+
+* Transition to the invalid recovery state.
+
+When a temporary network or system error occurs:
+
+* Display safe feedback.  
+* Restore the submission state.  
+* Allow retry if the recovery authorization remains valid.  
+* Do not incorrectly classify the error as token expiration.
+
+The final success, expired, and invalid state designs belong to Tasks 7.5, 7.6, and 7.7.
+
+Use minimal safe intermediate state handling where necessary, without implementing those complete UI tasks prematurely.
+
+#### **11\. Session Expiration During Form Use**
+
+If the recovery session expires while the user is entering a new password:
+
+* Prevent the password update.  
+* Display the appropriate recovery error state.  
+* Do not silently create a new session.  
+* Do not automatically send another reset email.  
+* Allow the user to request a new recovery link through the appropriate navigation.
+
+#### **12\. Cleanup**
+
+* Restore loading states after unsuccessful requests.  
+* Prevent state updates after component unmount where applicable.  
+* Clear sensitive password values when transitioning to terminal recovery states.  
+* Avoid unnecessary authentication requests and redirect loops.
+
+**Testing Requirements:**
+
+Verify:
+
+1. Valid recovery flow reaches the Reset Password form.  
+2. Direct URL access without recovery authorization is blocked.  
+3. Ordinary authenticated users cannot access recovery-only functionality.  
+4. Missing or invalid recovery information is handled safely.  
+5. Client validation prevents invalid submissions.  
+6. Valid form submission calls the Server Action.  
+7. Button displays "Resetting...".  
+8. Button is disabled during processing.  
+9. Duplicate submissions are prevented.  
+10. Successful responses transition to the success state.  
+11. Recovery errors transition to the correct error state.  
+12. Temporary system errors allow appropriate retry.  
+13. Existing Google OAuth callback behaviour remains unchanged.
+
+Use a dedicated test account for any actual password-update test.
+
+Do not repeatedly send recovery emails unnecessarily.
+
+**Scope Restrictions:**
+
+* Do not implement the complete success message design or automatic redirect timer.  
+* Do not implement the complete expired-link UI.  
+* Do not implement the complete invalid-link UI.  
+* Do not modify Supabase settings without approval.  
+* Do not modify unrelated authentication functionality.  
+* Do not begin Task 7.5.
+
+**Expected Output:**
+
+* Reset Password form is connected to the Server Action.  
+* Recovery authorization is integrated securely.  
+* Unauthorized password updates are prevented.  
+* Loading and duplicate-submission protection work.  
+* Responses transition to the appropriate page states.  
+* Existing authentication functionality is preserved.
 ---
 
 ### Task 7.5 — Show success message and auto redirect
 
-Goal:
-After successful password reset, confirm to the user and redirect to login.
+**Goal:**
 
-Requirements:
-- Show success message: "✓ Password updated! Please login with your new password"
-- Green styling for success message
-- After 2 seconds: automatically redirect to `/login`
-- No manual button needed
+Display a clear success confirmation after a successful password update, safely end the recovery session, and automatically redirect the user to the Login page.
 
-Output:
-Success message shows. Auto redirect to `/login` happens after 2 seconds.
+**Requirements:**
+
+#### **1\. Success State UI**
+
+After the Server Action confirms that the password update succeeded:
+
+* Replace the Reset Password form with a success state.  
+* Reuse the existing shared Auth Layout.  
+* Display a success checkmark icon.  
+* Display the title:  
+  "Password updated\!"  
+* Display the supporting message:  
+  "Please login with your new password."  
+* Display an optional supporting status:  
+  "Redirecting to login..."  
+* Use accessible green success styling.  
+* Maintain consistent Opero typography, spacing, and card styling.  
+* Support light and dark themes.  
+* Support desktop and mobile layouts.  
+* Do not display the password fields in the success state.  
+* Do not display a manual button during the normal successful automatic redirect flow.
+
+#### **2\. Success State Conditions**
+
+Display the success state only when:
+
+* The password update was confirmed by Supabase.  
+* The application received a successful Server Action result.
+
+Do not display success merely because:
+
+* The form passed validation.  
+* A recovery link was opened.  
+* The user reached `/reset-password`.  
+* A request was initiated.
+
+#### **3\. Recovery Authorization Cleanup**
+
+After a successful password update:
+
+* Ensure the recovery authorization has been invalidated.  
+* Ensure the same recovery authorization cannot be reused.  
+* Clear any remaining application-level recovery state.  
+* Clear sensitive password values from component state.  
+* Do not retain recovery credentials unnecessarily.
+
+#### **4\. Recovery Session Sign-Out**
+
+Supabase password recovery may establish an authenticated session.
+
+The existing Login page redirects authenticated users to `/dashboard`.
+
+Therefore:
+
+* End the current recovery session before redirecting to `/login`.  
+* Use the existing Supabase authentication client and supported sign-out mechanism.  
+* Use an appropriate sign-out scope that ends the current recovery session.  
+* Ensure authentication cookies are cleared correctly.  
+* Preserve existing SSR session handling.  
+* Ensure the user is no longer authenticated in the current recovery session before completing the Login redirect.
+
+Do not manually delete unrelated cookies or browser storage.
+
+Do not change the existing Login redirect logic simply to bypass an active recovery session.
+
+Do not assume that signing out the current session revokes every other session or immediately invalidates all previously issued access tokens.
+
+If broader session revocation is required by Opero's security policy, report it separately for approval.
+
+#### **5\. Automatic Redirect**
+
+After successful password update and recovery-session cleanup:
+
+* Display the success state.  
+* Start a two-second redirect timer.  
+* Redirect the user to `/login`.  
+* Use the appropriate Next.js navigation mechanism.  
+* Prefer replacement navigation where appropriate to avoid returning to a completed recovery form through browser history.  
+* Ensure the redirect does not navigate to `/dashboard`.  
+* Ensure the Login page renders normally.
+
+#### **6\. Redirect Timer Cleanup**
+
+* Prevent multiple redirect timers.  
+* Clear the timer when the component unmounts.  
+* Avoid unnecessary state updates after navigation.  
+* Prevent repeated redirects.  
+* Prevent the success state from triggering another password update.
+
+#### **7\. Session Cleanup Failure**
+
+If the password update succeeds but sign-out or session cleanup fails:
+
+* Do not incorrectly report that the password update failed.  
+* Do not call the password update action again.  
+* Display that the password was successfully updated.  
+* Display safe feedback explaining that session cleanup could not be completed.  
+* Provide an appropriate way to retry session cleanup.  
+* Do not perform the normal automatic Login redirect until the recovery session is safely ended.  
+* Do not expose raw Supabase errors.
+
+A recovery option may be displayed for this exceptional failure state, even though the normal success state requires no manual button.
+
+#### **8\. Browser History Behaviour**
+
+After successful password reset:
+
+* Using the browser Back button must not allow another authorized password update through the consumed recovery context.  
+* Refreshing the Reset Password page must not recreate recovery authorization.  
+* Reopening the same consumed recovery link must not permit another password reset.
+
+**Testing Requirements:**
+
+Using a dedicated test account, verify:
+
+1. Successful password update displays the success state.  
+2. Success icon and message render correctly.  
+3. Password fields are no longer visible.  
+4. Password values are cleared.  
+5. Recovery authorization is invalidated.  
+6. Current recovery session is ended.  
+7. Automatic redirect occurs after approximately two seconds.  
+8. The user reaches `/login`, not `/dashboard`.  
+9. Browser Back does not restore an authorized reset form.  
+10. Light and dark themes work.  
+11. Session cleanup errors are handled safely where practical.
+
+**Scope Restrictions:**
+
+* Do not implement expired-link UI.  
+* Do not implement invalid-link UI.  
+* Do not modify existing Login redirect behaviour.  
+* Do not modify Supabase configuration without approval.  
+* Do not introduce unrelated logout or session-management features.  
+* Do not begin Task 7.6.
+
+**Expected Output:**
+
+* Success message displays after confirmed password update.  
+* Recovery authorization is consumed.  
+* Current recovery session is safely ended.  
+* User automatically reaches the Login page after two seconds.  
+* Repeated password updates through the consumed recovery context are prevented.
 
 ---
 
 ### Task 7.6 — Build expired token state UI
 
-Goal:
-Handle the case where the reset link has expired.
 
-Requirements:
-- Show: warning icon
-- Show: "This link has expired"
-- Show: "Reset links are valid for 1 hour."
-- Show: "Request New Reset Link" button → navigates to `/forgot-password`
+**Goal:**
 
-Output:
-Expired token state renders correctly with correct navigation
+Display a professional and helpful recovery error state when the password reset link or authorized recovery context has genuinely expired.
+
+Allow the user to request a new password reset link.
+
+**Requirements:**
+
+#### **1\. Expired State UI**
+
+Reuse the existing shared Auth Layout.
+
+Display:
+
+* Warning icon.  
+* Title:  
+  "This link has expired"  
+* Supporting message:  
+  "Reset links are valid for 1 hour."  
+* Primary button:  
+  "Request New Reset Link"  
+* Optional supporting text:  
+  "Request a new password reset link to continue."
+
+Maintain the existing Opero authentication card design.
+
+#### **2\. Expiration Duration Accuracy**
+
+The one-hour message must match the actual configured recovery-link expiration policy.
+
+Inspect existing configuration information where available.
+
+If the actual Supabase expiration duration cannot be verified:
+
+* Report that manual configuration verification is required.  
+* Do not claim that the one-hour duration has been verified.  
+* Use a duration-neutral message if necessary and report the difference.
+
+Do not modify Supabase expiration settings automatically.
+
+#### **3\. Expired State Conditions**
+
+Display the expired state when:
+
+* Supabase provides a reliable expiration-specific result.  
+* Trusted recovery information establishes that the recovery link has expired.  
+* An established application-level recovery authorization has expired.
+
+Do not display the expired state solely because:
+
+* The user is unauthenticated.  
+* A recovery code is missing.  
+* The recovery code is malformed.  
+* The PKCE verifier is unavailable.  
+* A network request failed.  
+* An authorization code was already used.  
+* Supabase returned an ambiguous error.
+
+If Supabase does not reliably distinguish an expired link from an invalid or already-used link, use the appropriate combined or invalid-link fallback state and document the limitation.
+
+#### **4\. Form Access Prevention**
+
+When the expired state is displayed:
+
+* Do not display an actionable Reset Password form.  
+* Prevent password-update submissions.  
+* Clear sensitive password values from component state.  
+* Clear expired recovery authorization where applicable.  
+* Do not allow the expired recovery context to be reused.
+
+Do not sign out an unrelated ordinary authenticated session merely because an expired recovery link was opened.
+
+#### **5\. Request New Reset Link Navigation**
+
+When the user clicks "Request New Reset Link":
+
+* Navigate to `/forgot-password`.  
+* Display the existing Forgot Password form.  
+* Allow the user to enter their email address again.  
+* Do not automatically submit a password reset request.  
+* Do not automatically resend an email.  
+* Do not expose recovery information through the navigation URL.
+
+#### **6\. Design and Accessibility**
+
+* Reuse existing button and card styling.  
+* Use appropriate warning colors from the existing design system.  
+* Ensure warning text is readable in both themes.  
+* Do not rely on color alone to communicate the error.  
+* Support desktop and mobile layouts.  
+* Maintain keyboard navigation and visible focus states.
+
+**Testing Requirements:**
+
+Verify:
+
+1. Expired state renders correctly.  
+2. Warning icon is visible.  
+3. Expired-link title is displayed.  
+4. Expiration-duration message is accurate or appropriately neutral.  
+5. Reset Password form is not actionable.  
+6. Request New Reset Link navigates to `/forgot-password`.  
+7. No email is sent automatically.  
+8. Light and dark themes work.  
+9. Desktop and mobile layouts work.
+
+Use an existing genuinely expired recovery link where available.
+
+If obtaining an expired link is impractical, verify the UI through a safe component-level test and mark actual expired-link integration testing as NOT TESTED or BLOCKED.
+
+Do not shorten the live Supabase expiration duration merely to test this task.
+
+Do not introduce a production query parameter or authentication bypass to simulate expiration.
+
+**Scope Restrictions:**
+
+* Do not implement invalid-link UI.  
+* Do not modify Supabase expiration settings.  
+* Do not send additional emails automatically.  
+* Do not modify existing Forgot Password functionality.  
+* Do not begin Task 7.7.
+
+**Expected Output:**
+
+* Expired recovery state renders correctly.  
+* Expired recovery authorization cannot update a password.  
+* Request New Reset Link navigates correctly.  
+* Expiration messaging is accurate.  
+* Existing themes and responsive layouts are preserved.
 
 ---
 
 ### Task 7.7 — Build invalid token state UI
 
-Goal:
-Handle the case where the reset link is broken or invalid.
+**Goal:**
 
-Requirements:
-- Show: warning icon
-- Show: "This link is broken or invalid"
-- Show: "Go to Login" button → navigates to `/login`
+Handle broken, invalid, missing, already-used, or otherwise unusable password recovery information safely.
 
-Output:
-Invalid token state renders correctly with correct navigation
+Prevent unauthorized password updates and provide clear navigation back to the Login page.
+
+**Requirements:**
+
+#### **1\. Invalid State UI**
+
+Reuse the existing shared Auth Layout.
+
+Display:
+
+* Warning icon.  
+* Title:  
+  "This link is broken or invalid"  
+* Supporting message:  
+  "This password reset link is invalid or can no longer be used."  
+* Primary button:  
+  "Go to Login"
+
+Maintain the existing Opero authentication card design.
+
+#### **2\. Invalid Recovery Conditions**
+
+Display the invalid state for applicable cases, including:
+
+* Missing recovery information.  
+* Malformed recovery information.  
+* Invalid authorization code.  
+* Already-used recovery link.  
+* Missing required PKCE verifier.  
+* Recovery information that cannot establish an authorized recovery session.  
+* Direct access to `/reset-password` without valid recovery authorization.  
+* Ordinary authenticated session without recovery authorization.  
+* Ambiguous expired-or-invalid recovery errors where expiration cannot be reliably established.
+
+Temporary network failures and unexpected system failures must be handled separately where identifiable.
+
+Do not incorrectly classify all authentication errors as invalid links.
+
+#### **3\. Recovery Authorization Prevention**
+
+When the invalid state is displayed:
+
+* Do not display an actionable Reset Password form.  
+* Prevent password-update submissions.  
+* Reject direct Server Action invocation without valid recovery authorization.  
+* Clear invalid recovery state where applicable.  
+* Clear sensitive password values from component state.  
+* Do not create recovery authorization from untrusted URL parameters.  
+* Do not reuse an existing unrelated authenticated session as recovery authorization.
+
+#### **4\. Go to Login Navigation**
+
+When the user clicks "Go to Login":
+
+* Navigate to `/login`.  
+* Do not automatically send a password reset email.  
+* Do not automatically create an account.  
+* Do not expose recovery information through the navigation URL.
+
+For unauthenticated users:
+
+* The Login form should appear.
+
+For users who already have an unrelated valid authenticated session:
+
+* Preserve the existing Task 5.9 authenticated-user redirect behaviour.  
+* Do not automatically sign out an unrelated session merely because an invalid recovery link was opened.
+
+#### **5\. Safe Error Messaging**
+
+* Do not display raw Supabase errors.  
+* Do not display complete recovery URLs.  
+* Do not display authorization codes or tokens.  
+* Do not display stack traces.  
+* Do not expose unnecessary authentication implementation details.  
+* Do not reveal account-existence or provider information.
+
+#### **6\. Design and Accessibility**
+
+* Reuse existing Opero design tokens.  
+* Maintain consistent styling with the expired recovery state.  
+* Support light and dark modes.  
+* Support desktop and mobile layouts.  
+* Ensure warning icons and text remain readable.  
+* Support keyboard navigation and visible focus states.
+
+**Testing Requirements:**
+
+Verify:
+
+1. Invalid state renders correctly.  
+2. Direct unauthenticated access to `/reset-password` is blocked.  
+3. Direct authenticated access without recovery authorization is blocked.  
+4. Missing recovery information is handled.  
+5. Malformed recovery information is handled.  
+6. Already-used recovery links cannot update passwords.  
+7. Invalid state does not display an actionable password form.  
+8. Go to Login navigates correctly.  
+9. Existing authenticated-user redirects remain unchanged.  
+10. No raw authentication errors or sensitive credentials are displayed.  
+11. Light and dark themes work.  
+12. Desktop and mobile layouts work.
+
+Use only dedicated test accounts and safe invalid recovery cases.
+
+Do not modify or expose a valid private recovery URL in the testing report.
+
+**Scope Restrictions:**
+
+* Do not modify existing Login functionality.  
+* Do not modify Supabase settings.  
+* Do not introduce automatic recovery email requests.  
+* Do not implement unrelated account-management functionality.  
+* Do not begin Task 7.8.
+
+**Expected Output:**
+
+* Invalid recovery state renders correctly.  
+* Unauthorized password updates are prevented.  
+* Go to Login navigation works.  
+* Existing authentication behaviour is preserved.  
+* Sensitive recovery information remains protected.
 
 ---
 
 ### Task 7.8 — Test reset password flow
 
-Goal:
-Confirm the complete reset password flow works end to end.
+**Goal:**
 
-Test cases:
-- Valid reset link → form loads → submit new password → success message → redirect to login
-- Login with new password → works correctly
-- Expired reset link → expired state shown → Request New Link navigates to /forgot-password
-- Invalid reset link → invalid state shown → Go to Login navigates to /login
+Verify the complete Opero password recovery and password update functionality end to end.
 
-Output:
-All reset password test cases pass
+Confirm that valid recovery requests work correctly, invalid recovery requests are blocked, existing authentication functionality remains unaffected, and sensitive information is handled securely.
+
+This is a testing and verification task.
+
+Do not introduce new features or automatically modify application code.
+
+**Testing Preparation:**
+
+* Use dedicated test accounts owned by the project team.  
+* Avoid changing passwords belonging to unrelated users.  
+* Use the existing Forgot Password flow to request recovery links.  
+* Use the same browser profile for the recovery request and link opening when required by PKCE.  
+* Avoid unnecessary recovery email requests.  
+* Respect Supabase email rate limits.  
+* Reuse previously verified evidence where relevant, clearly identifying its origin.  
+* Do not expose passwords, recovery tokens, authorization codes, session cookies, or complete private reset URLs in the report.
+
+#### **1\. Reset Password UI Testing**
+
+Verify:
+
+* Reset Password page renders correctly after valid recovery authorization.  
+* Opero logo is visible.  
+* Shared Auth Layout is reused.  
+* New Password input is visible.  
+* Confirm New Password input is visible.  
+* Both password visibility toggles work independently.  
+* Password strength indicator works.  
+* Password match indicator works.  
+* Reset Password button is visible.  
+* Desktop and mobile layouts work.  
+* Light and dark themes work.  
+* Keyboard navigation works.
+
+#### **2\. Client-Side Validation Testing**
+
+Test:
+
+* Both fields empty.  
+* New Password empty.  
+* Confirm New Password empty.  
+* Password shorter than eight characters.  
+* Password missing an uppercase letter.  
+* Password missing a number.  
+* Password missing a special character.  
+* Weak password with matching confirmation.  
+* Strong password with mismatched confirmation.  
+* Strong password with matching confirmation.
+
+Confirm:
+
+* Appropriate inline validation messages appear.  
+* Error borders are displayed.  
+* Correcting inputs clears relevant errors.  
+* Password match indicator updates when either field changes.  
+* Invalid submissions do not call the Server Action.  
+* Valid submissions proceed.
+
+#### **3\. Server-Side Validation Testing**
+
+Verify through safe tests and code inspection:
+
+* Server Action independently validates the new password.  
+* Invalid passwords are rejected even if client validation is bypassed.  
+* Passwords are not trimmed or silently modified.  
+* Invalid requests do not call Supabase password update.  
+* Explicit TypeScript result types are used.  
+* Safe validation errors are returned.
+
+Do not mark server-side runtime tests as PASS solely because code inspection indicates correct implementation.
+
+#### **4\. Valid Recovery Link Testing**
+
+Using an existing email/password test account:
+
+1. Open `/forgot-password`.  
+2. Submit the registered email address.  
+3. Receive the password reset email.  
+4. Open the recovery link in the appropriate browser profile.  
+5. Confirm the recovery callback processes successfully.  
+6. Confirm the required Supabase recovery session is established.  
+7. Confirm trusted recovery authorization is established.  
+8. Confirm the Reset Password form is displayed.
+
+Verify:
+
+* Recovery information is processed correctly.  
+* The correct user is associated with the recovery session.  
+* The form is not enabled before recovery authorization is established.  
+* Sensitive recovery information is not unnecessarily retained in the URL.  
+* No redirect loops occur.
+
+#### **5\. Password Update and Loading State Testing**
+
+Using the valid recovery form:
+
+* Enter a new strong password.  
+* Enter the matching confirmation password.  
+* Click Reset Password.
+
+Confirm:
+
+* Button changes to "Resetting...".  
+* Button becomes disabled.  
+* Duplicate submissions are prevented.  
+* Server Action receives the new password.  
+* Server-side validation passes.  
+* Supabase updates the correct user's password.  
+* No other user account is modified.  
+* Successful result transitions to the success state.
+
+#### **6\. Success Message and Redirect Testing**
+
+Confirm:
+
+* Success icon is displayed.  
+* "Password updated\!" message appears.  
+* Supporting Login instruction is displayed.  
+* Password fields are no longer visible.  
+* Password values are cleared.  
+* Recovery authorization is consumed.  
+* Current recovery session is ended.  
+* Automatic redirect occurs after approximately two seconds.  
+* User reaches `/login`.  
+* User is not incorrectly redirected to `/dashboard`.  
+* No duplicate password-update requests occur.
+
+#### **7\. Login With New Password**
+
+Using the same test account:
+
+* Attempt to log in using the old password.  
+* Confirm the old password is rejected.  
+* Attempt to log in using the new password.  
+* Confirm the new password works.  
+* Confirm successful Login redirects to `/dashboard`.  
+* Confirm the correct existing user account is authenticated.  
+* Confirm no duplicate account or profile was created.  
+* Confirm existing profile information remains unchanged.
+
+#### **8\. Expired Recovery Link Testing**
+
+Use a genuinely expired recovery link or expired authorized recovery context where available.
+
+Confirm:
+
+* Password update is blocked.  
+* Expired state is displayed when expiration is reliably identifiable.  
+* Warning icon and message appear.  
+* Request New Reset Link button works.  
+* User is redirected to `/forgot-password`.  
+* No email is sent automatically.  
+* No password is modified.
+
+If Supabase returns an ambiguous expired-or-invalid error, verify that the safe fallback state appears and document the limitation.
+
+If a genuinely expired link is unavailable, mark the integration test as NOT TESTED or BLOCKED.
+
+Do not change Supabase expiration settings merely to complete this test.
+
+#### **9\. Invalid and Missing Recovery Testing**
+
+Test:
+
+* Direct access to `/reset-password` without recovery authorization.  
+* Missing recovery information.  
+* Malformed recovery information.  
+* Invalid recovery code.  
+* Already-used recovery link.  
+* Missing PKCE verifier where practical.  
+* Ordinary authenticated session without recovery authorization.
+
+Confirm:
+
+* Unauthorized password updates are blocked.  
+* Invalid state is displayed where appropriate.  
+* No actionable Reset Password form appears.  
+* Go to Login navigation works.  
+* No sensitive information is exposed.
+
+#### **10\. Recovery Authorization Security Testing**
+
+Verify:
+
+* A normal authenticated session is insufficient to authorize the recovery-only Server Action.  
+* Client-provided recovery flags cannot grant authorization.  
+* Arbitrary query parameters cannot grant authorization.  
+* Recovery authorization is bound to the correct user and session.  
+* Expired recovery authorization cannot be used.  
+* Consumed recovery authorization cannot be reused.  
+* Direct Server Action invocation without authorization is rejected.  
+* Recovery authorization cannot be transferred to another user.  
+* Repeated or concurrent requests cannot bypass recovery authorization consumption.  
+* No service role key is used for user password recovery.
+
+Use safe integration tests or dedicated test accounts where practical.
+
+Clearly separate code-inspection findings from actual runtime security tests.
+
+#### **11\. Recovery Link Reuse and Browser History**
+
+After successful password reset:
+
+* Reopen the same recovery link.  
+* Confirm another password reset is not authorized.  
+* Use the browser Back button.  
+* Confirm a completed recovery form cannot perform another password update.  
+* Refresh `/reset-password`.  
+* Confirm consumed recovery authorization is not recreated.  
+* Confirm the new password remains valid.
+
+#### **12\. Error Handling Testing**
+
+Where practical, test:
+
+* Network failure.  
+* Temporary system failure.  
+* Supabase password-policy rejection.  
+* Expired recovery session during form use.  
+* Rate-limit errors.  
+* Session cleanup failure after successful password update.
+
+Confirm:
+
+* Safe user-facing messages appear.  
+* Raw Supabase errors are not displayed.  
+* Loading states are restored where appropriate.  
+* Retry is allowed only when recovery authorization remains valid.  
+* Failed requests do not display false success messages.  
+* A successful password update followed by sign-out failure is not incorrectly reported as a failed password update.  
+* Session cleanup can be retried without updating the password again.
+
+#### **13\. Google OAuth Account Behaviour**
+
+Verify that Priority 7 does not break the existing provider-independent Forgot Password flow.
+
+Where practical:
+
+* Use a dedicated Google OAuth test account.  
+* Observe the actual Supabase password recovery behaviour.  
+* Do not assume that Google OAuth accounts are automatically excluded from password recovery.  
+* If Supabase establishes an authorized recovery flow, verify that the application handles it according to the existing recovery policy.  
+* If recovery is unavailable, document the actual provider or configuration limitation.
+
+Do not manually link identities.
+
+Do not add passwords to a real Google-only account merely to complete testing.
+
+If completing a password reset would change a test account's available authentication methods, obtain approval before performing that test.
+
+Do not modify the `auth_provider` snapshot in the profiles table.
+
+#### **14\. Authentication Regression Testing**
+
+Confirm existing functionality remains unaffected:
+
+* Email/password Login.  
+* Google OAuth Login.  
+* Manual Registration.  
+* Google Registration.  
+* Existing email verification flow, where implemented.  
+* Forgot Password validation.  
+* Forgot Password generic confirmation messages.  
+* Check Inbox state.  
+* Resend Email cooldown.  
+* Back to Login navigation.  
+* Existing authenticated-user redirects.  
+* Existing shared authentication components.  
+* Existing authentication callback functionality.  
+* Existing light and dark theme behaviour.  
+* Existing profile creation and provider information.
+
+Previously deferred Priority 6 tests may be included where practical, but must not be marked PASS without sufficient evidence.
+
+#### **15\. TypeScript and ESLint Verification**
+
+Run:
+
+`npx tsc --noEmit`
+
+Confirm whether TypeScript completes without errors.
+
+Run:
+
+`npm run lint`
+
+Record:
+
+* Existing lint errors.  
+* Existing lint warnings.  
+* Newly introduced errors.  
+* Newly introduced warnings.
+
+Known Priority 6 baseline:
+
+* Login form: `react-hooks/set-state-in-effect`.  
+* Registration form: `react-hooks/set-state-in-effect`.  
+* Middleware: unused `_request` parameter.
+
+Do not automatically fix unrelated existing issues.
+
+Do not report the overall ESLint check as PASS if errors remain.
+
+#### **16\. Security and Data Integrity Review**
+
+Confirm through appropriate inspection and testing:
+
+* No passwords are stored in browser storage.  
+* No passwords are logged.  
+* No recovery tokens or authorization codes are logged.  
+* No raw authentication errors are exposed.  
+* No service role key is exposed to the client.  
+* No unrelated database records are modified.  
+* No duplicate profiles are created.  
+* Existing profile provider information remains unchanged.  
+* No database schema changes were introduced without approval.  
+* Existing Supabase RLS configuration remains unchanged unless explicitly approved.  
+* Existing unresolved database permission concerns remain documented.  
+* No authentication bypass was introduced for testing.
+
+### **Testing Report Format**
+
+Record every test case using one of the following statuses:
+
+* PASS — Actually tested and working.  
+* FAIL — Actually tested and not working.  
+* NOT TESTED — Not executed yet.  
+* BLOCKED — Cannot execute because of an external configuration, account, or environment limitation.
+
+Clearly distinguish the following evidence types:
+
+* MANUAL — Actual browser, email, or dashboard testing.  
+* AUTOMATED — Actual executed automated tests.  
+* CODE — Findings obtained through code inspection.  
+* PREVIOUS — Previously executed and documented tests.  
+* DEFERRED — Tests postponed with a documented reason.
+
+Code inspection alone must not be presented as successful runtime testing.
+
+For every failed or blocked test, include:
+
+* Test case number.  
+* Test case description.  
+* Expected behaviour.  
+* Actual behaviour.  
+* Error message, if available.  
+* Likely cause, if identifiable.  
+* Whether the issue is code-related, configuration-related, or environment-related.  
+* Recommended next action.
+
+Do not include sensitive authentication information.
+
+### **Final Report Summary**
+
+Include:
+
+* Total test cases.  
+* Passed test cases.  
+* Failed test cases.  
+* Not-tested cases.  
+* Blocked cases.  
+* Previously verified cases.  
+* Code-inspection findings.  
+* TypeScript results.  
+* ESLint results.  
+* Remaining security issues.  
+* Deferred testing and reasons.  
+* Any Supabase configuration requirements.  
+* Final implementation readiness.
+
+Do not invent test counts or claim that tests were executed when they were not.
+
+### **Scope Restrictions**
+
+* This is a verification-only task.  
+* Do not automatically modify source code.  
+* Do not fix defects without reporting them and receiving approval.  
+* Do not modify Supabase settings or database configuration.  
+* Do not modify unrelated user accounts.  
+* Do not send unnecessary recovery emails.  
+* Do not introduce authentication bypasses for testing.  
+* Do not implement Priority 8\.  
+* Do not begin unrelated tasks.
+
+### **Expected Output**
+
+* Complete Reset Password testing report.  
+* Actual manual and automated results clearly separated from code-inspection findings.  
+* Successful password recovery and password update verified.  
+* Login with the new password verified.  
+* Old password rejection verified.  
+* Recovery-session cleanup and Login redirect verified.  
+* Invalid and unauthorized password updates prevented.  
+* Expired and invalid recovery handling verified where practical.  
+* All failures, blockers, and deferred tests documented.  
+* No unapproved source-code or Supabase configuration changes.  
+* Priority 7 implementation readiness clearly stated.
+
+---
+
+## **Priority 7 — Completion Criteria**
+
+Priority 7 implementation can be considered complete when:
+
+* Reset Password UI is implemented.  
+* Client-side and server-side password validation are implemented.  
+* Secure recovery authorization is implemented.  
+* Password update Server Action is connected.  
+* Valid recovery users can successfully update their passwords.  
+* Unauthorized password updates are prevented.  
+* Success state and recovery-session cleanup work.  
+* Automatic Login redirect works.  
+* Expired and invalid recovery states are implemented.  
+* Core end-to-end testing passes.  
+* TypeScript verification is completed.  
+* ESLint results are documented.  
+* Remaining security concerns and deferred tests are documented.
+
+Do not mark Priority 7 as fully verified if important recovery authorization, password-update, or session-cleanup requirements remain untested or unresolved.
+
+Do not begin Priority 8 until Priority 7 has been reviewed and approved.
+
+---
+
+
 
 ---
 

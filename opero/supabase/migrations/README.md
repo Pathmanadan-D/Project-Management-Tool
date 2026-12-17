@@ -62,3 +62,227 @@ Verified live grants for both `anon` and `authenticated` on `public.profiles` cu
 RLS still restricts row access for SELECT/INSERT/UPDATE to `auth.uid() = id`, but these table grants are broader than Sprint 1 needs (especially `DELETE`, `TRUNCATE`, `TRIGGER`, `REFERENCES`).
 
 This migration **does not** revoke or alter those grants. Tightening them requires explicit approval.
+
+## Password recovery grants (Task 7.4 prep)
+
+File: `20260317_add_password_recovery_grants.sql`
+
+Adds `public.password_recovery_grants` for single-use recovery authorization (`jti`, `user_id`, `session_id`, `expires_at`, `consumed_at`, `created_at`).
+
+| Access path | Allowed? |
+|-------------|----------|
+| Browser / PostgREST as `anon` or `authenticated` | **No** — no table privileges; no `EXECUTE` on helpers; RLS on with **no** policies |
+| Next.js server using `SUPABASE_SERVICE_ROLE_KEY` | **Yes — RPC only** — `EXECUTE` on helpers; **no** direct table DML |
+| SQL Editor as `postgres` | **Yes** — table owner; DEFINER function owner |
+
+Design notes:
+
+- **Max lifetime:** table check + create RPC enforce `expires_at <= created_at + 15 minutes` (and `expires_at > created_at`).
+- **Unique partial index** `password_recovery_grants_one_active_per_session` allows one `consumed_at IS NULL` row per `session_id`. `create_password_recovery_grant` deletes unconsumed rows for that session first so **expired-unconsumed** rows cannot block a new grant; live unconsumed rows are superseded. Unique index still serializes concurrent creates.
+- **Consume:** `consume_password_recovery_grant` returns `public.recovery_grant_consume_result` (`ok`, `code`, grant fields). Success: `ok=true`, `code='CONSUMED'`. Failure: `ok=false` with `INVALID_INPUT` \| `NOT_FOUND` \| `USER_MISMATCH` \| `SESSION_MISMATCH` \| `ALREADY_CONSUMED` \| `EXPIRED` (never a bare SQL `NULL` row ambiguity).
+- **Cleanup:** `cleanup_password_recovery_grants(p_retention)` rejects null/negative retention; never deletes unconsumed + unexpired grants. Default retention `1 day`. Call periodically (SQL Editor, cron, or later server job).
+
+This migration does **not** change `public.profiles`, existing triggers, or existing profile RLS policies.
+
+### Manual execution (Task 7.4 prep)
+
+1. Review `20260317_add_password_recovery_grants.sql`.
+2. Open Opero in the Supabase Dashboard → **SQL Editor** → **New query**.
+3. Paste the full script (`BEGIN` … `COMMIT`) and run it.
+4. Run the **read-only verification queries** below.
+5. Do **not** wire app code until the rest of Task 7.4 is approved for implementation.
+
+Do not apply from the Next.js app or expose `SUPABASE_SERVICE_ROLE_KEY` to the browser.
+
+### Post-migration verification (read-only)
+
+```sql
+-- Table + max-lifetime constraint present
+select c.relname as table_name,
+       pg_get_constraintdef(con.oid) as constraint_def
+from pg_catalog.pg_constraint con
+join pg_catalog.pg_class c on c.oid = con.conrelid
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public'
+  and c.relname = 'password_recovery_grants'
+  and con.conname = 'password_recovery_grants_max_lifetime_15_minutes';
+
+-- RLS enabled + forced; zero policies
+select c.relname,
+       c.relrowsecurity as rls_enabled,
+       c.relforcerowsecurity as rls_forced,
+       (
+         select count(*)
+         from pg_catalog.pg_policy p
+         where p.polrelid = c.oid
+       ) as policy_count
+from pg_catalog.pg_class c
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public'
+  and c.relname = 'password_recovery_grants';
+
+-- No direct table privileges for anon / authenticated / service_role
+select grantee, privilege_type
+from information_schema.role_table_grants
+where table_schema = 'public'
+  and table_name = 'password_recovery_grants'
+  and grantee in ('anon', 'authenticated', 'service_role', 'PUBLIC')
+order by grantee, privilege_type;
+
+-- Helper ownership + EXECUTE only for service_role (not anon/authenticated)
+select p.proname as function_name,
+       pg_catalog.pg_get_userbyid(p.proowner) as owner,
+       p.prosecdef as security_definer,
+       coalesce(
+         (
+           select string_agg(grantee || ':' || privilege_type, ', ' order by grantee)
+           from information_schema.routine_privileges rp
+           where rp.routine_schema = 'public'
+             and rp.routine_name = p.proname
+             and rp.grantee in ('anon', 'authenticated', 'service_role', 'PUBLIC')
+         ),
+         '(none of anon/authenticated/service_role/PUBLIC)'
+       ) as relevant_privileges
+from pg_catalog.pg_proc p
+join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.proname in (
+    'create_password_recovery_grant',
+    'consume_password_recovery_grant',
+    'cleanup_password_recovery_grants'
+  )
+order by p.proname;
+
+-- Consume result type exists
+select n.nspname, t.typname
+from pg_catalog.pg_type t
+join pg_catalog.pg_namespace n on n.oid = t.typnamespace
+where n.nspname = 'public'
+  and t.typname = 'recovery_grant_consume_result';
+
+-- Profiles untouched (spot-check): table still present; auth_provider protect trigger still there
+select tg.tgname
+from pg_catalog.pg_trigger tg
+join pg_catalog.pg_class c on c.oid = tg.tgrelid
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public'
+  and c.relname = 'profiles'
+  and not tg.tgisinternal
+order by tg.tgname;
+```
+
+Expected highlights:
+
+- Max-lifetime constraint definition includes `15 minutes`
+- `rls_enabled` / `rls_forced` true; `policy_count` = 0
+- No table grant rows for `anon` / `authenticated` / `service_role`
+- Helpers owned by `postgres`, `security_definer` true; `service_role:EXECUTE` only among app roles
+- `recovery_grant_consume_result` type present
+- Existing `profiles` triggers (including `protect_profiles_auth_provider`) unchanged
+
+### Rollback (Task 7.4 prep)
+
+If you need to undo this migration before app code depends on it:
+
+```sql
+begin;
+
+drop function if exists public.cleanup_password_recovery_grants(interval);
+drop function if exists public.consume_password_recovery_grant(uuid, uuid, uuid);
+drop function if exists public.create_password_recovery_grant(uuid, uuid, uuid, timestamptz);
+drop type if exists public.recovery_grant_consume_result;
+drop table if exists public.password_recovery_grants;
+
+commit;
+```
+
+After Task 7.4 app code starts writing grants, rollback also requires removing that server usage first.
+
+## Inspect password recovery grant (Task 7.4E follow-up)
+
+File: `20260318_add_inspect_password_recovery_grant.sql`
+
+Adds read-only RPC `public.inspect_password_recovery_grant(p_jti, p_user_id, p_session_id) → text`.
+
+| Code | Meaning |
+|------|---------|
+| `ACTIVE` | Grant exists, matches user + session, unconsumed, unexpired |
+| `INVALID_INPUT` | Null `jti` / `user_id` / `session_id` |
+| `NOT_FOUND` | No row for `jti` |
+| `USER_MISMATCH` | Row exists but `user_id` differs |
+| `SESSION_MISMATCH` | Row exists but `session_id` differs |
+| `ALREADY_CONSUMED` | `consumed_at` is set |
+| `EXPIRED` | Unconsumed but `expires_at <= now()` |
+
+Does **not** update rows. Does **not** change create/consume/cleanup helpers, table constraints, or RLS.
+
+### Manual execution
+
+1. Review `20260318_add_inspect_password_recovery_grant.sql`.
+2. Supabase Dashboard → **SQL Editor** → paste `BEGIN`…`COMMIT` → run.
+3. Run the verification queries below.
+4. Wire app page-gate integration only after explicit approval (not part of this migration prep).
+
+### Post-migration verification (read-only)
+
+```sql
+-- Function exists, SECURITY DEFINER, owned by postgres
+select p.proname as function_name,
+       pg_catalog.pg_get_userbyid(p.proowner) as owner,
+       p.prosecdef as security_definer,
+       pg_catalog.pg_get_function_identity_arguments(p.oid) as args,
+       pg_catalog.pg_get_function_result(p.oid) as result_type
+from pg_catalog.pg_proc p
+join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.proname = 'inspect_password_recovery_grant';
+
+-- EXECUTE only for service_role among app roles
+select grantee, privilege_type
+from information_schema.routine_privileges
+where routine_schema = 'public'
+  and routine_name = 'inspect_password_recovery_grant'
+  and grantee in ('anon', 'authenticated', 'service_role', 'PUBLIC')
+order by grantee, privilege_type;
+
+-- Existing helpers still present (unchanged by this migration)
+select p.proname
+from pg_catalog.pg_proc p
+join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+  and p.proname in (
+    'create_password_recovery_grant',
+    'consume_password_recovery_grant',
+    'cleanup_password_recovery_grants',
+    'inspect_password_recovery_grant'
+  )
+order by p.proname;
+
+-- Table RLS still forced with zero policies
+select c.relname,
+       c.relrowsecurity as rls_enabled,
+       c.relforcerowsecurity as rls_forced,
+       (
+         select count(*)
+         from pg_catalog.pg_policy p
+         where p.polrelid = c.oid
+       ) as policy_count
+from pg_catalog.pg_class c
+join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public'
+  and c.relname = 'password_recovery_grants';
+```
+
+Expected: owner `postgres`, `security_definer` true, result `text`, `service_role:EXECUTE` only among listed grantees, create/consume/cleanup still listed, RLS forced with `policy_count = 0`.
+
+### Rollback
+
+```sql
+begin;
+
+drop function if exists public.inspect_password_recovery_grant(uuid, uuid, uuid);
+
+commit;
+```
+
+Safe while app code does not call the RPC. After page-gate integration, remove that usage first.

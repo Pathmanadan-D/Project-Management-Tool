@@ -118,9 +118,9 @@ Never skip a priority. Never combine tasks into one prompt.
 
 ## Priority 7 — Reset Password Module
 
-- [ ] Task 7.1 — Build Reset Password UI
-- [ ] Task 7.2 — Add client-side validation
-- [ ] Task 7.3 — Create updatePassword server action
+- [x] Task 7.1 — Build Reset Password UI
+- [x] Task 7.2 — Add client-side validation
+- [x] Task 7.3 — Create updatePassword server action
 - [ ] Task 7.4 — Connect form to server action
 - [ ] Task 7.5 — Show success message and auto redirect
 - [ ] Task 7.6 — Build expired token state UI
