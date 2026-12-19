@@ -1,5 +1,6 @@
 "use server";
 
+import { establishSignupVerificationBinding } from "@/lib/auth/signup-verification";
 import { createClient } from "@/lib/supabase/server";
 
 interface ResendSignupEmailInput {
@@ -43,6 +44,17 @@ export async function resendSignupEmailAction(
         success: false,
         error: GENERIC_RESEND_ERROR,
       };
+    }
+
+    const binding = await establishSignupVerificationBinding();
+
+    if (!binding.success) {
+      console.error(
+        "resendSignupEmailAction error: signup verification binding failed",
+        {
+          reason: binding.reason,
+        }
+      );
     }
 
     return { success: true };

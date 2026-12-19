@@ -5511,153 +5511,1082 @@ Do not begin Priority 8 until Priority 7 has been reviewed and approved.
 
 ---
 
-## Priority 8 — Verify Email Module
+## **Priority 8 — Verify Email Module**
+
+### **Module Overview**
+
+**Purpose:**
+
+Complete Opero's email verification flow using the existing Supabase Auth PKCE mechanism.
+
+Provide secure authorization code processing, appropriate verification feedback, and correct authenticated-user navigation without duplicating Supabase's existing email confirmation functionality.
+
+### **Approved Implementation Scope**
+
+Task 8.1 confirmed that Supabase successfully verifies the user's email before redirecting to Opero with a PKCE authorization code.
+
+The existing application does not exchange this code or establish an authenticated session.
+
+Based on the investigation, Priority 8 has been reduced from eight tasks to four tasks:
+
+* Task 8.1 — Investigation and confirmation.  
+* Task 8.2 — Verify Email UI and supported states.  
+* Task 8.3 — Secure PKCE verification integration.  
+* Task 8.4 — Essential testing and module completion.
+
+Separate Already Used and Expired states are combined into a shared unavailable-link state because reliable distinctions have not been established.
+
+### **General Implementation Rules**
+
+* Follow the existing project architecture, `context.md`, and `rules.md`.  
+* Implement only the currently assigned task.  
+* Reuse existing Supabase server and browser clients.  
+* Reuse the shared Auth Layout and existing ShadCN UI components.  
+* Maintain Opero's existing design system, typography, spacing, and brand colors.  
+* Support light and dark themes.  
+* Support responsive desktop and mobile layouts.  
+* Do not introduce unnecessary dependencies.  
+* Keep UI and authentication processing responsibilities separate.  
+* Do not duplicate functionality already handled by Supabase.  
+* Preserve existing Registration, Login, Google OAuth, Forgot Password, and Reset Password functionality.  
+* Preserve existing password recovery security mechanisms.  
+* Never expose authorization codes, access tokens, refresh tokens, service-role keys, or other authentication secrets.  
+* Never log complete verification URLs or sensitive authentication data.  
+* Never use client-controlled flags as proof of successful verification.  
+* Do not manually modify email confirmation status.  
+* Do not change Supabase configuration or execute SQL without approval.  
+* Run TypeScript and scoped ESLint after implementation tasks.  
+* Keep existing unrelated lint failures documented separately.  
+* Do not begin the next task without developer approval.  
+* Do not begin Priority 9 without approval.
 
 ---
 
-### Task 8.1 — CONFIRM FIRST: Test Supabase email verification redirect behaviour
+### **Task 8.1 — Investigate Supabase Email Verification Behaviour**
 
-Goal:
-Determine the exact behaviour of Supabase email verification before building this module.
+**Status: COMPLETED — Investigation reviewed and accepted.**
 
-⚠️ Do NOT start Tasks 8.2–8.8 until this task is complete.
+**Goal:**
+
+Determine the actual Supabase email verification behaviour and identify the minimum required implementation scope.
+
+#### **Confirmed Investigation Results**
+
+* New account registration works correctly.  
+* Registration reaches the Check Inbox state.  
+* Verification email is successfully delivered.  
+* Confirm Signup template uses `{{ .ConfirmationURL }}`.  
+* Supabase confirms the email before redirecting to Opero.  
+* Supabase redirects to `/verify-email?code=REDACTED`.  
+* The existing Verify Email placeholder does not process the authorization code.  
+* Supabase Authentication dashboard confirms the account email is verified.  
+* Opening `/login` in the same browser session displays the Login form.  
+* No authenticated application session was established during the observed verification flow.  
+* Email OTP expiration is configured as 3600 seconds (1 hour).  
+* Registration Check Inbox incorrectly displays a 24-hour expiration message.
+
+#### **Confirmed Supabase Configuration**
+
+Site URL:
+
+`http://localhost:3000`
+
+Allowed Redirect URLs:
+
+* `http://localhost:3000/auth/callback`  
+* `http://localhost:3000/verify-email`  
+* `http://localhost:3000/reset-password`  
+* `http://localhost:3000/auth/confirm`
+
+No configuration changes are required for the approved local verification flow.
+
+#### **Approved Architecture**
+
+* Use the existing Supabase PKCE authorization code flow.  
+* Process the authorization code using `supabase.auth.exchangeCodeForSession(code)`.  
+* Keep email verification separate from Google OAuth and password recovery.  
+* Establish the application session after successful code exchange.  
+* Display trusted success confirmation.  
+* Navigate to `/dashboard` after successful verification.  
+* Use a shared unavailable-link state for ambiguous verification failures.  
+* Provide separate system error feedback where reliably distinguishable.  
+* Correct the Registration Check Inbox expiration wording.
+
+#### **Scope Decision**
+
+The original eight-task implementation plan is superseded by this revised four-task plan.
+
+No custom verification tokens, token-hash verification mechanism, database tables, database migrations, or service-role operations are required.
+
+#### **Outstanding Investigation Limitations**
+
+* Reused verification link behaviour was not tested.  
+* Actual expired-link behaviour was not tested.  
+* Cross-browser PKCE behaviour was not tested.  
+* Resend verification was not tested during this investigation.  
+* Distinct provider error classifications remain unconfirmed.
+
+These limitations must not be recorded as passed tests.
+
+**Output:**
+
+Verification architecture confirmed and minimum implementation scope approved.
+
+---
+
+### **Task 8.2 — Build Verify Email UI and Supported States**
+
+**Goal:**
+
+Replace the existing Verify Email placeholder with a professional, responsive verification interface and reusable state components.
+
+This task is responsible for UI and presentation only. Real Supabase authorization code processing belongs to Task 8.3.
+
+#### **Step 1 — Page Structure**
+
+* Use the existing `app/(auth)/verify-email/page.tsx` route.  
+* Replace the current placeholder.  
+* Reuse the shared Auth Layout.  
+* Display the Opero logo through the shared layout.  
+* Reuse existing authentication card styling.  
+* Follow existing component and feature organization conventions.  
+* Keep the authentication card as the primary visual focus.  
+* Keep presentational components independent of Supabase verification logic.
+
+#### **Step 2 — Verification State Architecture**
+
+Define a typed verification state structure supporting:
+
+* `verifying` — optional loading state.  
+* `success` — trusted successful verification and session establishment.  
+* `unavailable` — missing, invalid, expired, used, or otherwise unavailable verification information.  
+* `system-error` — reliably identifiable temporary system failure.
+
+Use a discriminated state structure or an equivalent type-safe approach.
 
 Requirements:
-- Register a test user
-- Click the verification link in the email
-- Observe where Supabase redirects after verification
-- Document the result:
-  - Option A: Supabase redirects directly to `/login` → Phase 8 reduces to 1–2 tasks only
-  - Option B: Supabase lands on `/verify-email` with token in URL → full Phase 8 is needed
 
-Decision:
-- If Option A → build only a simple success confirmation page at `/verify-email`
-- If Option B → build all states in Tasks 8.2–8.8
+* Render only one state at a time.  
+* Avoid multiple independent boolean values that can produce conflicting states.  
+* Do not invent unsupported verification classifications.  
+* Do not implement separate Already Used or Expired components.  
+* Do not implement real authorization code exchange during this task.
 
-Output:
-Redirect behaviour confirmed. Scope of Phase 8 is determined.
+#### **Step 3 — Verifying State**
 
----
+Implement a loading state only if it is useful for the approved server-side processing architecture.
 
-### Task 8.2 — Build Verify Email page shell
+Display:
 
-Goal:
-Create the verify email page that reads the token from the URL.
+* Loading spinner or appropriate loading indicator.  
+* Title: "Verifying your email..."  
+* Supporting text: "Please wait while we complete your email verification."
 
 Requirements:
-- Page lives at `/app/(auth)/verify-email/page.tsx`
-- Read verification parameters supplied by Supabase (exact format confirmed in Task 8.1)
-- Pass verification parameters to Supabase for validation
-- Render correct state based on validation result
-- Logo at top via shared Auth Layout
 
-Design:
-- Reuse shared Auth Layout
-- Subtle background illustration or gradient pattern (must not distract from the content)
-- Maintain professional SaaS appearance
-- Works in both light and dark mode
-- Auth card remains the primary focus
+* Do not introduce artificial loading delays.  
+* Do not display success before verification processing completes.  
+* Avoid flashing incorrect success or error states.  
+* Do not initiate Supabase verification from component mount effects.  
+* Do not perform repeated requests caused by client re-renders.
 
-Output:
-Verify Email page exists, reads token from URL, and prepares to render states
+If the final server-side architecture does not require a visible loading state, document this and omit unnecessary loading logic.
 
----
+#### **Step 4 — Success State**
 
-### Task 8.3 — Build Success state UI
+Create a reusable success confirmation component.
 
-Goal:
-Show confirmation when email verification succeeds.
+Display:
 
-Requirements:
-- Checkmark icon (green)
-- "Email verified!" title
-- "Your account is ready." subtitle
-- "Go to Login" button → `/login`
+* Green checkmark or check-circle icon.  
+* Title: "Email verified\!"  
+* Supporting text: "Your account is ready."  
+* Primary button: "Go to Dashboard".
 
-Output:
-Success state renders correctly
+Navigation:
 
----
-
-### Task 8.4 — Build Already Used state UI
-
-Goal:
-Handle the case where the verification link has already been used.
+* Go to Dashboard → `/dashboard`.
 
 Requirements:
-- Warning icon
-- "This link has already been used" title
-- "You've already verified your email." message
-- "Go to Login" button → `/login`
 
-Output:
-Already Used state renders correctly
+* The success component must only be rendered through trusted verification result handling implemented in Task 8.3.  
+* Do not render success based on `?success=true`, `?verified=true`, or similar query parameters.  
+* Do not treat the presence of an authorization code as proof of success.  
+* Do not treat an existing unrelated authenticated session as proof of successful verification.  
+* Do not create a public preview route or URL flag that forces success.  
+* Do not implement automatic logout.  
+* Do not require the successfully authenticated user to log in again.  
+* Do not introduce unnecessary automatic redirect timers.
 
----
+The Dashboard button is the approved navigation behaviour.
 
-### Task 8.5 — Build Expired state UI
+#### **Step 5 — Shared Unavailable State**
 
-Goal:
-Handle the case where the verification link has expired (24 hours passed).
+Create one reusable state for missing, invalid, expired, already-used, malformed, or otherwise unavailable verification information.
 
-Requirements:
-- Warning icon
-- "This link has expired" title
-- "Verification links are valid for 24 hours." message
-- "Request New Link" button → `/register`
+Display:
 
-Output:
-Expired state renders correctly
+* Amber warning icon.  
+* Title: "Verification link unavailable"  
+* Supporting text: "This verification link may have expired, already been used, or become invalid."  
+* Additional text: "If you have already verified your email, you can sign in to your account."  
+* Primary button: "Go to Login".  
+* Secondary link: "Go to Register".
 
----
+Navigation:
 
-### Task 8.6 — Build Invalid state UI
-
-Goal:
-Handle the case where the verification link is broken or tampered with.
-
-Requirements:
-- Warning icon
-- "Invalid verification link" title
-- "This link is broken or invalid. Please try registering again." message
-- "Go to Register" button → `/register`
-
-Output:
-Invalid state renders correctly
-
----
-
-### Task 8.7 — Wire token validation to Supabase
-
-Goal:
-Connect token validation to Supabase and map the result to the correct UI state.
+* Go to Login → `/login`.  
+* Go to Register → `/register`.
 
 Requirements:
-- On page load: extract verification parameters supplied by Supabase (format confirmed in Task 8.1)
-- Call Supabase to validate token
-- Map result to: success / already used / expired / invalid state
-- Handle all four outcomes correctly
 
-Output:
-Correct UI state is shown based on real Supabase token validation result
+* Do not claim that the email is definitely unverified.  
+* Do not claim that a link is definitely expired or consumed without reliable evidence.  
+* Do not expose raw Supabase error messages.  
+* Do not reveal account-existence information.  
+* Do not automatically send replacement verification emails.  
+* Do not automatically create another account.  
+* Preserve existing authenticated-user redirect behaviour.
+
+The existing Registration and Resend Email functionality must remain available.
+
+Do not introduce a new resend endpoint or promise that visiting Registration automatically sends another verification email.
+
+#### **Step 6 — System Error State**
+
+Create a reusable error component for reliably identifiable network, provider, or server failures.
+
+Display:
+
+* Warning or error icon.  
+* Title: "Unable to complete verification"  
+* Supporting text: "Something went wrong while completing your verification. Your email may already be verified."  
+* Primary button: "Go to Login".  
+* Secondary link: "Go to Register".
+
+Requirements:
+
+* Do not expose stack traces, provider responses, or internal errors.  
+* Do not automatically retry a potentially consumed authorization code.  
+* Do not implement a retry loop.  
+* Provide safe navigation instead of repeatedly processing the same code.  
+* Do not sign out existing users.
+
+#### **Step 7 — Safe Direct Page Access**
+
+When `/verify-email` is opened directly without trusted verification context:
+
+* Display the shared unavailable state.  
+* Do not display success.  
+* Do not confirm an account.  
+* Do not create a session.  
+* Do not exchange authorization codes during this UI task.  
+* Do not sign out an existing session.  
+* Do not crash when unexpected query parameters are present.
+
+Real verification processing will be implemented in Task 8.3.
+
+#### **Step 8 — Correct Registration Expiration Wording**
+
+Update the existing Registration Check Inbox message.
+
+Current incorrect message:
+
+"Link expires in 24 hours."
+
+Preferred replacement:
+
+"Link expires in 1 hour."
+
+The confirmed Supabase Email OTP expiration is 3600 seconds.
+
+Requirements:
+
+* Change only the relevant expiration wording.  
+* Preserve the existing Check Inbox layout.  
+* Preserve Resend Email functionality.  
+* Preserve the resend cooldown.  
+* Preserve Use a different email behaviour.  
+* Do not modify Supabase expiration settings.  
+* Do not change password recovery expiration wording.  
+* Do not refactor unrelated Registration functionality.
+
+If neutral wording is preferred to avoid future configuration mismatches, obtain approval before using it.
+
+#### **Step 9 — Design Requirements**
+
+* Reuse the existing shared Auth Layout.  
+* Use Opero's primary brand color `#3B82F6`.  
+* Use the existing hover color `#2563EB`.  
+* Reuse existing theme tokens.  
+* Maintain consistent typography and spacing.  
+* Use success and warning colors consistent with the Reset Password module.  
+* Maintain responsive desktop and mobile layouts.  
+* Support light and dark themes.  
+* Ensure accessible text contrast.  
+* Maintain visible keyboard focus indicators.  
+* Prevent horizontal overflow.  
+* Avoid unnecessary animations or new design systems.
+
+#### **Step 10 — Lightweight Verification**
+
+Verify:
+
+* `/verify-email` renders correctly.  
+* Shared Auth Layout appears correctly.  
+* Direct access displays the unavailable state.  
+* Fake success query parameters cannot display success.  
+* Success, unavailable, and system error components are implemented correctly.  
+* Navigation destinations are correct.  
+* Light and dark themes work.  
+* Mobile and desktop layouts remain responsive.  
+* Registration expiration wording is corrected.  
+* No new console errors are introduced.
+
+Inspect unreachable success and error components through safe component-level checks or code review.
+
+Do not introduce public testing bypasses.
+
+Run:
+
+* `npx tsc --noEmit`  
+* Scoped ESLint on changed files.
+
+Do not request a verification email during this task.
+
+#### **Expected Output**
+
+* Verify Email page shell implemented.  
+* Typed verification state architecture established.  
+* Reusable success, unavailable, and system error components implemented.  
+* Optional verifying state implemented only where necessary.  
+* Safe direct-access behaviour established.  
+* Registration expiration wording corrected.  
+* Existing authentication functionality preserved.  
+* TypeScript and scoped ESLint pass.  
+* No real verification code consumed.
+
+Provide a concise implementation report listing changed files, verification results, and remaining limitations.
+
+Stop after Task 8.2 and wait for approval.
 
 ---
 
-### Task 8.8 — Test all token states
+### **Task 8.3 — Secure PKCE Verification Integration**
 
-Goal:
-Confirm all four verification token states work correctly.
+**Goal:**
 
-Test cases:
-- Valid token → success state → Go to Login works
-- Already used token (click link second time) → already used state
-- Expired token (wait 24 hours or modify expiry in Supabase settings for testing) → expired state
-- Invalid/tampered token → invalid state
+Connect the Verify Email interface to the confirmed Supabase PKCE authorization code flow.
 
-Output:
-All four token states confirmed working
+Complete secure session establishment, trusted verification result handling, clean URL navigation, and protection of existing authenticated sessions.
+
+#### **Step 1 — Review Existing Authentication Architecture**
+
+Before implementation, inspect:
+
+* Existing Supabase server client.  
+* Existing Supabase browser client.  
+* Authentication helpers.  
+* Registration Server Action.  
+* Resend verification functionality.  
+* Existing `/auth/callback` Route Handler.  
+* Existing `/auth/confirm` Route Handler.  
+* Login and Registration authenticated-user redirects.  
+* Verify Email components implemented in Task 8.2.
+
+Determine the simplest supported server-side architecture that can process authorization codes and write Supabase session cookies.
+
+Do not reuse `/auth/callback` as-is because it is the existing Google OAuth flow.
+
+Do not modify the recovery-only `/auth/confirm` route.
+
+#### **Step 2 — Implement Dedicated Verification Processing**
+
+Use a dedicated server-side handler for email verification.
+
+A dedicated Route Handler such as:
+
+`app/auth/verify-email/route.ts`
+
+may be used where appropriate.
+
+The existing `/verify-email` route remains responsible for the verification interface and trusted result presentation.
+
+Choose the exact route organization based on the existing project architecture.
+
+Requirements:
+
+* Accept the authorization code returned through the confirmed `/verify-email?code=...` flow.  
+* Forward processing internally to the dedicated handler where necessary.  
+* Ensure session cookies can be written through a supported Next.js server-side context.  
+* Use the existing Supabase SSR client.  
+* Do not attempt cookie mutation from an unsupported Server Component rendering context.  
+* Keep sensitive code processing outside unnecessary Client Components.  
+* Do not introduce duplicate verification processing paths.  
+* Do not change the Supabase redirect configuration unless a demonstrated requirement exists.
+
+If the existing redirect configuration cannot support the selected architecture, stop and explain the minimum required change before applying it.
+
+#### **Step 3 — Validate Incoming Verification Parameters**
+
+The confirmed verification mechanism uses a PKCE authorization code.
+
+Requirements:
+
+* Validate that the code is present and non-empty before processing.  
+* Reject ambiguous or duplicated code parameters.  
+* Reject clearly malformed or unreasonable input.  
+* Treat authorization codes as opaque values.  
+* Do not assume that all authorization codes must follow a UUID format.  
+* Do not modify or truncate a valid authorization code.  
+* Do not accept token hashes or recovery-specific parameters as an alternative verification mechanism.  
+* Do not treat arbitrary query parameters as trusted verification results.  
+* Do not exchange a code when the incoming request represents a provider error.
+
+Handle missing or invalid verification information through the shared unavailable state.
+
+Do not perform unnecessary Supabase requests when local validation can safely reject malformed input.
+
+#### **Step 4 — Protect Existing Authenticated Sessions**
+
+Before exchanging an authorization code, determine whether a verified authenticated session already exists.
+
+Use the existing trusted authentication helpers or Supabase user verification methods.
+
+Requirements:
+
+* Do not rely solely on the presence of browser cookies as proof of authentication.  
+* Do not overwrite an unrelated authenticated session.  
+* Do not sign out an existing user.  
+* Do not automatically switch accounts.  
+* Do not treat an existing authenticated session as evidence that the incoming verification code succeeded.  
+* Distinguish an absent session from a temporary authentication system failure.
+
+If an authenticated session already exists and the incoming verification attempt cannot be safely associated with that session:
+
+* Do not exchange the code.  
+* Preserve the existing session.  
+* Remove sensitive verification parameters from the URL.  
+* Provide neutral feedback and safe navigation.  
+* Do not display verification success.
+
+If session verification fails due to a temporary system error, fail safely rather than assuming the browser is unauthenticated.
+
+Do not introduce advanced account-switching functionality.
+
+#### **Step 5 — Exchange the Authorization Code**
+
+For an eligible verification request, call:
+
+`supabase.auth.exchangeCodeForSession(code)`
+
+Requirements:
+
+* Perform the exchange using the existing server-side Supabase client.  
+* Allow Supabase to validate the PKCE code and verifier.  
+* Do not implement a custom authorization code validation algorithm.  
+* Do not manually confirm the user's email.  
+* Do not call `verifyOtp()` for the already-processed signup confirmation token.  
+* Do not use the service-role client.  
+* Do not use administrative Auth APIs.  
+* Do not bypass missing or invalid PKCE context.  
+* Do not automatically retry failed or uncertain exchanges.
+
+Treat the exchange as successful only when the provider returns a successful result and the expected authenticated session and user are established.
+
+Confirm the returned user's email verification status through trusted Auth information.
+
+A successful code exchange alone must not be treated as proof of a signup verification event if the flow's purpose cannot be reliably established.
+
+#### **Step 6 — Maintain Authentication Flow Separation**
+
+Email verification, Google OAuth, and password recovery must remain separate.
+
+Requirements:
+
+* Keep signup verification processing separate from Google OAuth callback handling.  
+* Keep password recovery authorization and grants unchanged.  
+* Do not accept recovery token hashes as signup verification inputs.  
+* Do not create password recovery authorization cookies.  
+* Do not issue password recovery grants.  
+* Do not use email verification success as password update authorization.  
+* Do not rely on an untrusted `type=signup` parameter to establish the purpose of an authorization code.
+
+Review how the existing signup PKCE initiation context identifies the intended authentication flow.
+
+If the existing context cannot reliably distinguish signup verification from another authentication flow, stop and report the limitation.
+
+Propose the smallest necessary trusted flow-binding mechanism before implementing additional security infrastructure.
+
+Do not claim that separate route names alone prove authorization code purpose.
+
+#### **Step 7 — Handle Verification Results**
+
+Map trusted processing results into the states implemented in Task 8.2.
+
+**Successful result:**
+
+* Authorization code exchange succeeds.  
+* Expected authenticated user and session are established.  
+* Email confirmation and signup verification context are reliably established.  
+* Display the trusted success state.  
+* Preserve the authenticated session.
+
+**Unavailable result:**
+
+Use the shared unavailable state for:
+
+* Missing authorization code.  
+* Malformed authorization code.  
+* Invalid authorization code.  
+* Missing or invalid PKCE verifier.  
+* Already-consumed authorization code.  
+* Expired verification information.  
+* Ambiguous provider errors.  
+* Untrusted or unsupported verification parameters.
+
+**System error result:**
+
+Use the system error state only when a temporary network, server, or provider failure can be reliably identified.
+
+Requirements:
+
+* Prefer structured provider error codes and status information.  
+* Avoid fragile error-message matching where possible.  
+* Unknown failures must fail safely.  
+* Do not claim that email confirmation failed merely because the code exchange failed.  
+* Do not perform account lookups to classify invalid links.  
+* Do not expose raw provider errors.
+
+#### **Step 8 — Remove Sensitive URL Parameters**
+
+After processing, redirect to an appropriate clean internal URL.
+
+Requirements:
+
+* Remove the authorization code from the browser address bar.  
+* Remove sensitive provider error descriptions.  
+* Do not include tokens, codes, or session credentials in the destination URL.  
+* Use fixed internal redirect destinations.  
+* Do not accept arbitrary external redirect URLs.  
+* Prevent open redirects.  
+* Avoid caching verification processing or personalized results.  
+* Do not store raw verification information in localStorage or sessionStorage.  
+* Do not expose complete request URLs in application logs.  
+* Use appropriate no-store and referrer protections for verification responses where supported.
+
+Apply clean URL handling to both successful and failed processing outcomes.
+
+#### **Step 9 — Establish Trusted Success Presentation**
+
+The clean Verify Email page must only display success when the current verification attempt has been reliably completed.
+
+Requirements:
+
+* Do not trust `?success=true`, `?verified=true`, or equivalent flags.  
+* Do not treat an existing authenticated session alone as proof of the current verification event.  
+* Do not allow direct access to a success route to display false verification success.  
+* Do not expose authentication credentials to the UI.
+
+Use the simplest secure mechanism supported by the existing architecture.
+
+If temporary trusted result context is required after a redirect, it must be:
+
+* Server-issued.  
+* Tamper-resistant.  
+* Short-lived.  
+* Scoped specifically to email verification.  
+* Bound to the verified user and established session where applicable.  
+* Display-only.  
+* Independent of password recovery authorization.  
+* Free of raw access tokens, refresh tokens, authorization codes, and token hashes.
+
+If a result cookie is used:
+
+* Use HttpOnly.  
+* Use an appropriate SameSite policy.  
+* Use Secure in production.  
+* Apply a narrow cookie path where compatible with the architecture.  
+* Validate the marker before rendering success.  
+* Clear invalid or expired markers through a supported cookie-writing context.  
+* Avoid redirect loops and repeated cleanup requests.
+
+Do not reuse password recovery completion markers or authorization cookies.
+
+Do not introduce a custom marker system if an existing trusted mechanism is sufficient.
+
+#### **Step 10 — Prevent Duplicate Code Processing**
+
+Authorization codes are single-use.
+
+Requirements:
+
+* Use one authoritative code exchange handler.  
+* Do not exchange the same code in both a page and a Route Handler.  
+* Do not trigger code exchange from repeated client renders.  
+* Do not automatically retry uncertain exchange results.  
+* Redirect to a clean URL after processing.  
+* Ensure refreshing the clean result page does not repeat the exchange.  
+* Ensure reopening a consumed link fails safely.  
+* Preserve an already-established authenticated session.  
+* Do not convert a successful verification into a misleading failure merely because the clean result page refreshes.  
+* Do not display success for a different or unrelated verification attempt.
+
+Rely on Supabase's authorization code consumption guarantees.
+
+Do not introduce custom database locking or grant tables.
+
+#### **Step 11 — Successful Navigation**
+
+After successful verification:
+
+* Display "Email verified\!"  
+* Display "Your account is ready."  
+* Provide the "Go to Dashboard" button.  
+* Navigate to `/dashboard` when the button is selected.  
+* Preserve the established authenticated session.
+
+Requirements:
+
+* Do not automatically sign out the user.  
+* Do not require another Login operation.  
+* Preserve the existing authenticated-user redirects from `/login` and `/register`.  
+* Do not introduce automatic redirect loops.  
+* Do not modify Dashboard functionality.  
+* Do not implement advanced session management belonging to Priority 10\.
+
+#### **Step 12 — Review Registration and Resend Compatibility**
+
+Confirm that:
+
+* Registration continues using the approved verification redirect.  
+* Resend Email continues using the approved verification redirect.  
+* The Confirm Signup email template remains compatible.  
+* The PKCE verifier is preserved correctly through the supported signup flow.  
+* The existing Check Inbox state remains functional.  
+* The resend cooldown remains unchanged.  
+* Existing rate-limit handling remains unchanged.  
+* Google OAuth remains unaffected.  
+* Password recovery remains unaffected.
+
+Account for the requirement to open the verification link in the browser profile that initiated the PKCE flow.
+
+If useful, add a concise instruction to the existing Check Inbox state:
+
+"Open the verification link in the same browser you used to register."
+
+Do not introduce a new resend interface, email provider, or cross-device verification architecture.
+
+Document cross-browser limitations.
+
+#### **Step 13 — Supabase Configuration Restrictions**
+
+Based on Task 8.1, no Supabase configuration changes are expected.
+
+Do not:
+
+* Change the Site URL.  
+* Change allowed redirect URLs without demonstrated need.  
+* Modify the Confirm Signup template.  
+* Modify the Reset Password template.  
+* Change Google OAuth settings.  
+* Change Email OTP expiration.  
+* Execute SQL migrations.  
+* Modify Auth users manually.
+
+If an unexpected configuration dependency is discovered, stop and obtain approval.
+
+#### **Step 14 — Implementation Verification**
+
+Perform lightweight checks:
+
+* Direct Verify Email access.  
+* Missing authorization code.  
+* Malformed authorization code.  
+* Duplicate authorization code parameters.  
+* Fake success flags.  
+* Direct success-route access, if applicable.  
+* Invalid or tampered result markers, if applicable.  
+* Safe redirect destinations.  
+* Existing authenticated-session preservation.  
+* No repeated exchange caused by client rendering.  
+* No sensitive data exposure through custom logs or storage.  
+* Static review of signup, OAuth, and recovery flow separation.
+
+Run:
+
+* `npx tsc --noEmit`  
+* Scoped ESLint on changed files.
+
+Do not request a new verification email during this implementation task unless explicitly approved.
+
+The final live end-to-end test belongs to Task 8.4.
+
+#### **Expected Output**
+
+* Secure server-side PKCE authorization code exchange implemented.  
+* Trusted verification results connected to the UI.  
+* Successful verification establishes the expected session.  
+* Sensitive verification parameters removed from the URL.  
+* Success cannot be forged through URL parameters.  
+* Unavailable and system error states handled safely.  
+* Existing authenticated sessions protected.  
+* Duplicate processing avoided.  
+* Google OAuth and password recovery preserved.  
+* No unnecessary Supabase configuration or database changes.  
+* TypeScript and scoped ESLint pass.
+
+Provide a concise implementation report containing:
+
+* Selected architecture.  
+* Changed files.  
+* Session handling behaviour.  
+* Verification result handling.  
+* Configuration requirements, if any.  
+* Verification results.  
+* Remaining limitations.
+
+Stop after Task 8.3 and wait for approval.
 
 ---
+
+### **Task 8.4 — Essential Testing and Module Completion**
+
+**Goal:**
+
+Confirm that Opero's completed email verification flow works correctly and satisfies essential security, navigation, and compatibility requirements.
+
+Use focused testing rather than an extensive manual testing process.
+
+#### **General Testing Rules**
+
+* Preserve applicable evidence from Task 8.1 and earlier tasks.  
+* Do not repeat tests unnecessarily.  
+* Use one dedicated, previously unregistered test account.  
+* Request only one new verification email for the final end-to-end test unless additional emails are approved.  
+* Do not resend unnecessarily.  
+* Do not expose credentials, authorization codes, cookies, or full verification URLs.  
+* Do not change Supabase settings solely for testing.  
+* Do not execute SQL unless separately approved.  
+* Do not introduce production testing bypasses.  
+* Do not modify application source code without approval.  
+* Separate actual runtime evidence from static code review.  
+* Stop if a security-critical defect is discovered.
+
+Manual testing may be performed in Brave or another supported browser.
+
+Cursor's embedded browser is not mandatory.
+
+#### **Test Group 1 — Successful End-to-End Verification**
+
+Perform one complete registration and verification test.
+
+Procedure:
+
+1. Open a fresh browser profile or private browsing session.  
+2. Navigate to `/register`.  
+3. Register using a new dedicated test email.  
+4. Confirm Check Inbox appears.  
+5. Confirm the corrected expiration wording.  
+6. Confirm the verification email arrives.  
+7. Open the verification link in the same browser profile.  
+8. Confirm the application processes the authorization code.  
+9. Confirm the browser reaches a clean verification result URL.  
+10. Confirm the Email verified success state appears.  
+11. Click Go to Dashboard.  
+12. Confirm Dashboard navigation succeeds.  
+13. Open `/login` and confirm the authenticated-user redirect to `/dashboard`.
+
+Verify:
+
+* Supabase confirms the account email.  
+* The application establishes an authenticated session.  
+* No additional Login operation is required.  
+* The authorization code is removed from the final URL.  
+* The success state reflects a trusted verification result.  
+* The correct account is authenticated.
+
+Use trusted Supabase Auth information or the Authentication dashboard to confirm the account's verification status.
+
+Do not treat the success screen or Dashboard placeholder alone as proof of authentication.
+
+#### **Test Group 2 — Refresh and Reused Link**
+
+Reuse the same successful verification attempt.
+
+Verify:
+
+* Refreshing the clean success page does not exchange the authorization code again.  
+* Refresh does not produce a misleading failure while the trusted success context remains valid.  
+* Browser Back does not trigger unauthorized authentication or repeated processing.  
+* Reopening the original verification link does not produce a new unauthorized session.  
+* The shared unavailable state or other approved safe feedback appears when appropriate.  
+* No false success is displayed for a failed verification attempt.  
+* Existing authenticated sessions are preserved.  
+* No additional email is sent automatically.
+
+Do not request another verification email for these checks.
+
+#### **Test Group 3 — Invalid and Missing Verification Information**
+
+Perform lightweight manual or automated checks for:
+
+* Direct `/verify-email` access.  
+* Missing authorization code.  
+* Clearly malformed authorization code.  
+* Duplicate code parameters.  
+* Fake `success=true` parameters.  
+* Fake `verified=true` parameters.  
+* Unsupported token-hash or recovery parameters.  
+* Invalid authorization code.  
+* Direct access to a success route, if applicable.  
+* Tampered result marker, if applicable.
+
+Expected results:
+
+* No false verification success.  
+* No unauthorized session creation.  
+* No account confirmation through untrusted input.  
+* No application crash.  
+* No raw provider error messages.  
+* Appropriate safe feedback.  
+* Sensitive URL parameters removed where applicable.
+
+Avoid unnecessary provider requests for locally rejectable inputs.
+
+#### **Test Group 4 — Session Protection**
+
+Verify essential session protection behaviour.
+
+At minimum:
+
+* Sign in to an existing test account.  
+* Open the Verify Email route without trusted verification context.  
+* Confirm that the existing session remains authenticated.  
+* Confirm that the unrelated session does not cause verification success to appear.  
+* Attempt safe malformed verification input while authenticated.  
+* Confirm that the existing session is not signed out or replaced.
+
+Review the existing-session guard before authorization code exchange.
+
+A malformed-input test does not prove that a valid code for another account cannot replace the session.
+
+If live cross-account verification, cross-browser PKCE failure, or simultaneous code processing requires additional emails or substantial setup, record those scenarios as NOT TESTED and defer them to the final authentication security testing phase.
+
+Do not use forged production credentials or bypasses to simulate successful verification.
+
+#### **Test Group 5 — Expiration and Error Handling**
+
+Verify the shared fallback behaviour using available safe evidence.
+
+Acceptable methods:
+
+* Existing genuinely expired verification information.  
+* Targeted automated error-mapping checks.  
+* Static review of trusted error classification.
+
+Requirements:
+
+* Do not wait one hour solely to create an expired-link test.  
+* Do not shorten Supabase OTP expiration.  
+* Do not request additional verification emails without approval.  
+* Do not claim that a real expired-link test passed when only mocked responses or code review were used.  
+* Do not force separate Already Used and Expired states.
+
+Verify that identifiable system errors use safe feedback and do not trigger automatic retry loops.
+
+If real expiration or network-failure scenarios are not executed, record them as NOT TESTED.
+
+#### **Test Group 6 — UI and Navigation**
+
+Perform a quick visual verification:
+
+* Desktop layout.  
+* Mobile layout.  
+* Light theme.  
+* Dark theme.  
+* Success icon and message.  
+* Unavailable state icon and message.  
+* Navigation buttons.  
+* Correct Registration expiration wording.  
+* No horizontal overflow.  
+* No obvious new console errors.
+
+Reuse applicable UI evidence from Task 8.2.
+
+Do not repeat an extensive visual matrix for every component.
+
+#### **Test Group 7 — Authentication Regression**
+
+Perform lightweight checks of:
+
+* `/login`  
+* `/register`  
+* `/forgot-password`  
+* `/reset-password`  
+* `/verify-email`
+
+Confirm:
+
+* Existing routes remain accessible according to their authentication requirements.  
+* Login and Registration authenticated-user redirects remain unchanged.  
+* Existing Registration Check Inbox functionality remains compatible.  
+* Google OAuth integration has not been unintentionally modified.  
+* Password recovery authorization has not been weakened.  
+* Existing password recovery routes remain unchanged.  
+* No unnecessary service-role usage was introduced.
+
+Do not request another password recovery email solely for this task.
+
+Do not repeat the entire Priority 7 verification suite.
+
+Defer full authentication regression testing to Priority 11\.
+
+#### **Test Group 8 — Code Quality**
+
+Run:
+
+* `npx tsc --noEmit`  
+* Scoped ESLint on Priority 8 changed files.  
+* `npm run lint`
+
+Requirements:
+
+* Report actual TypeScript results.  
+* Report actual scoped ESLint results.  
+* Distinguish new lint failures from existing baseline failures.  
+* Do not fix unrelated Priority 6 lint issues without approval.  
+* Do not report full-project ESLint as PASS when baseline failures remain.
+
+#### **Test Result Classification**
+
+Use the following statuses:
+
+* PASS — Expected result verified.  
+* FAIL — Expected result not achieved.  
+* NOT TESTED — Test was not executed.  
+* BLOCKED — Test could not proceed due to a dependency or environment limitation.  
+* NOT APPLICABLE — Scenario is not required or supported by the approved architecture.
+
+Identify evidence as:
+
+* MANUAL  
+* AUTOMATED  
+* CODE  
+* PREVIOUS  
+* DEFERRED
+
+Static code review must not be reported as successful runtime testing.
+
+#### **Defect Handling**
+
+If a defect is discovered:
+
+* Explain the issue.  
+* Identify affected functionality.  
+* Classify severity.  
+* Propose the minimum necessary fix.  
+* Wait for approval before modifying source code.  
+* Retest only the affected functionality after the approved fix.
+
+Do not repeat the entire test suite after every small correction.
+
+Unresolved critical authentication or session-security defects must block module completion.
+
+#### **Final Completion Report**
+
+Provide a concise report containing:
+
+* Approved verification architecture.  
+* Completed tasks.  
+* Actual verification and session behaviour.  
+* Successful end-to-end test results.  
+* Invalid and reused-link results.  
+* Session protection results.  
+* UI and navigation results.  
+* Authentication regression results.  
+* TypeScript and ESLint results.  
+* Confirmed defects and resolution status.  
+* Deferred tests.  
+* Remaining security or configuration concerns.  
+* Required follow-up work for Priorities 10 and 11\.
+
+#### **Completion Criteria**
+
+Priority 8 may be considered implementation complete when:
+
+* Supabase email confirmation works.  
+* PKCE authorization code exchange works.  
+* The correct authenticated session is established.  
+* Sensitive authorization codes are removed from the final URL.  
+* Trusted success confirmation works.  
+* Dashboard navigation works.  
+* Fake success parameters cannot trigger success.  
+* Invalid and reused verification information fails safely.  
+* Existing authenticated sessions are protected.  
+* Registration expiration wording is corrected.  
+* Existing authentication functionality remains compatible.  
+* TypeScript and scoped ESLint pass.  
+* No unresolved critical defect is identified.  
+* Remaining testing limitations are documented and accepted.
+
+Do not claim comprehensive security verification if important runtime scenarios remain untested.
+
+Update `current-task.md` only after the final completion report is reviewed and accepted.
+
+Do not begin Priority 9 without approval.
+
+#### **Expected Output**
+
+* Core Verify Email module implemented.  
+* Successful end-to-end verification confirmed.  
+* Secure session establishment confirmed.  
+* Supported verification states handled correctly.  
+* Essential security and regression checks completed.  
+* Deferred testing accurately documented.  
+* Priority 8 ready for completion approval.
+
+---
+
+### **Priority 8 — Final Module Deliverables**
+
+* Confirmed Supabase PKCE email verification architecture.  
+* Responsive Verify Email interface.  
+* Trusted success confirmation state.  
+* Shared unavailable-link state.  
+* System error handling.  
+* Secure server-side authorization code exchange.  
+* Clean verification result URLs.  
+* Correct authenticated-user navigation.  
+* Existing session protection.  
+* Correct Registration expiration wording.  
+* Compatibility with existing authentication modules.  
+* Concise testing and completion report.
+
+### **Priority 8 — Scope Exclusions**
+
+The following are outside the approved scope:
+
+* Custom email verification database tables.  
+* Custom verification token generation.  
+* Custom token-hash verification flow.  
+* Separate Already Used and Expired components without reliable classification.  
+* Custom email delivery infrastructure.  
+* Custom SMTP configuration.  
+* New resend endpoints or pages.  
+* Cross-device verification redesign.  
+* Advanced session management.  
+* Automatic account switching.  
+* Comprehensive security penetration testing.  
+* Full automated authentication test suite.  
+* Unrelated authentication refactoring.  
+* Password recovery redesign.  
+* Database permission restructuring.
+
+These items must not be introduced without a demonstrated requirement and explicit approval.
+
+---
+
 
 ## Priority 9 — Placeholder Pages
 

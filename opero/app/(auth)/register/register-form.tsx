@@ -167,7 +167,10 @@ function CheckInboxState({ email, onUseDifferentEmail }: CheckInboxStateProps) {
         <p className="text-sm text-muted-foreground">
           Click the link in the email to continue setting up your account.
         </p>
-        <p className="text-xs text-muted-foreground">Link expires in 24 hours.</p>
+        <p className="text-xs text-muted-foreground">Link expires in 1 hour.</p>
+        <p className="text-xs text-muted-foreground">
+          Open the verification link in the same browser you used to register.
+        </p>
       </div>
 
       <div className="flex w-full flex-col gap-1.5">

@@ -134,14 +134,16 @@ Never skip a priority. Never combine tasks into one prompt.
 > ⚠️ CONDITIONAL — Complete Task 8.1 first before planning remaining tasks.
 > Scope of this phase depends on Task 8.1 result.
 
-- [ ] Task 8.1 — ⚠️ CONFIRM FIRST: Test Supabase email verification redirect behaviour
-- [ ] Task 8.2 — Build Verify Email page shell
-- [ ] Task 8.3 — Build Success state UI
-- [ ] Task 8.4 — Build Already Used state UI
-- [ ] Task 8.5 — Build Expired state UI
-- [ ] Task 8.6 — Build Invalid state UI
-- [ ] Task 8.7 — Wire token validation to Supabase
-- [ ] Task 8.8 — Test all token states
+- [x] Task 8.1 — ⚠️ CONFIRM FIRST: Test Supabase email verification redirect behaviour
+  - Investigation accepted. Confirmed PKCE `code` flow to `/verify-email`. Simplified remaining scope approved: 8.2 UI and supported states, 8.3 secure PKCE integration and Dashboard navigation, 8.4 essential testing. Combined already-used/expired/invalid fallback unless reliable distinctions exist. Do not implement until revised detailed requirements are provided.
+- [x] Task 8.2 — Build Verify Email UI and Supported States
+- [x] Task 8.3 — Secure PKCE Verification Integration
+  - Implementation and focused security review accepted. Signup PKCE verification uses a dedicated handler, fingerprint-bound signup marker, trusted success marker, clean URLs, and existing-session protection. Google OAuth and password recovery handlers were left unchanged.
+- [x] Task 8.4 — Essential Testing and Module Completion
+  - Completed with documented testing limitations. Core signup PKCE verification, trusted success handling, reused-link rejection, session preservation, and lightweight regression passed. Deferred runtime security tests remain NOT TESTED, including live stale PKCE fingerprint rejection, expired signup-marker handling, the live stale-success fragment scenario, cross-account/cross-browser/simultaneous code processing, real OTP expiry, and live network failure. Existing login/register ESLint baseline errors remain FAIL. Remaining session-protection and route-protection work moves to Priority 10/11. Priority 8 is not comprehensively security-verified. Do not begin Priority 9 until this completion is reviewed.
+
+Priority 8 status: Completed with documented testing limitations. Comprehensive security verification is not claimed.
+
 
 ---
 

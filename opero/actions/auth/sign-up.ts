@@ -1,5 +1,6 @@
 "use server";
 
+import { establishSignupVerificationBinding } from "@/lib/auth/signup-verification";
 import { createClient } from "@/lib/supabase/server";
 
 interface SignUpInput {
@@ -80,6 +81,14 @@ export async function signUpAction(
         success: false,
         error: EMAIL_ALREADY_REGISTERED_ERROR,
       };
+    }
+
+    const binding = await establishSignupVerificationBinding();
+
+    if (!binding.success) {
+      console.error("signUpAction error: signup verification binding failed", {
+        reason: binding.reason,
+      });
     }
 
     return { success: true };
