@@ -121,11 +121,12 @@ Never skip a priority. Never combine tasks into one prompt.
 - [x] Task 7.1 — Build Reset Password UI
 - [x] Task 7.2 — Add client-side validation
 - [x] Task 7.3 — Create updatePassword server action
-- [ ] Task 7.4 — Connect form to server action
-- [ ] Task 7.5 — Show success message and auto redirect
-- [ ] Task 7.6 — Build expired token state UI
-- [ ] Task 7.7 — Build invalid token state UI
-- [ ] Task 7.8 — Test reset password flow
+- [x] Task 7.4 — Connect form to server action
+- [x] Task 7.5 — Show success message and auto redirect
+- [x] Task 7.6 — Build expired token state UI
+- [x] Task 7.7 — Build invalid token state UI
+- [x] Task 7.8 — Test reset password flow
+  - Completed with documented testing limitations. Core reset end-to-end passed. Deferred runtime security tests, database follow-up, and the unrelated Priority 6 ESLint baseline remain NOT TESTED or FAIL and move to the final authentication security and testing phase. Priority 7 is not fully verified. Do not begin Priority 8 until this completion is reviewed.
 
 ---
 

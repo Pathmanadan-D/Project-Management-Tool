@@ -9,6 +9,8 @@ import { cookies } from "next/headers";
  * Completely separate from recovery authorization (different cookie name,
  * payload kind, and route). Established only after Supabase confirms
  * updateUser succeeded. Does not authorize password updates.
+ *
+ * Bound to the recovery user (`sub`) and recovery session (`sid`).
  */
 
 export const PASSWORD_RESET_COMPLETION_COOKIE_NAME =
@@ -18,9 +20,11 @@ export const PASSWORD_RESET_COMPLETION_COOKIE_NAME =
 export const PASSWORD_RESET_COMPLETION_MAX_AGE_SECONDS = 60;
 
 interface PasswordResetCompletionPayload {
-  v: 1;
+  v: 2;
   kind: "password_reset_complete";
   sub: string;
+  /** Recovery JWT session_id at the time of the password update. */
+  sid: string;
   /** Consumed recovery grant jti (audit binding only). */
   jti: string;
   cleanupComplete: boolean;
@@ -31,6 +35,7 @@ export type PasswordResetCompletionVerification =
   | {
       ok: true;
       userId: string;
+      sessionId: string;
       jti: string;
       cleanupComplete: boolean;
       exp: number;
@@ -108,9 +113,10 @@ function parseCompletion(
     ) as Partial<PasswordResetCompletionPayload>;
 
     if (
-      parsed.v !== 1 ||
+      parsed.v !== 2 ||
       parsed.kind !== "password_reset_complete" ||
       typeof parsed.sub !== "string" ||
+      typeof parsed.sid !== "string" ||
       typeof parsed.jti !== "string" ||
       typeof parsed.cleanupComplete !== "boolean" ||
       typeof parsed.exp !== "number"
@@ -119,9 +125,10 @@ function parseCompletion(
     }
 
     return {
-      v: 1,
+      v: 2,
       kind: "password_reset_complete",
       sub: parsed.sub,
+      sid: parsed.sid,
       jti: parsed.jti,
       cleanupComplete: parsed.cleanupComplete,
       exp: parsed.exp,
@@ -146,6 +153,7 @@ function getCompletionCookieOptions(maxAgeSeconds: number) {
  */
 export async function establishPasswordResetCompletion(input: {
   userId: string;
+  sessionId: string;
   jti: string;
   cleanupComplete: boolean;
 }): Promise<{ success: true } | { success: false; reason: "MISSING_SECRET" }> {
@@ -160,9 +168,10 @@ export async function establishPasswordResetCompletion(input: {
 
   const nowSeconds = Math.floor(Date.now() / 1000);
   const payload: PasswordResetCompletionPayload = {
-    v: 1,
+    v: 2,
     kind: "password_reset_complete",
     sub: input.userId,
+    sid: input.sessionId,
     jti: input.jti,
     cleanupComplete: input.cleanupComplete,
     exp: nowSeconds + PASSWORD_RESET_COMPLETION_MAX_AGE_SECONDS,
@@ -210,6 +219,7 @@ export async function verifyPasswordResetCompletion(): Promise<PasswordResetComp
   return {
     ok: true,
     userId: payload.sub,
+    sessionId: payload.sid,
     jti: payload.jti,
     cleanupComplete: payload.cleanupComplete,
     exp: payload.exp,
@@ -222,4 +232,38 @@ export async function clearPasswordResetCompletion(): Promise<void> {
     ...getCompletionCookieOptions(0),
     maxAge: 0,
   });
+}
+
+export type PasswordResetCompletionSessionBinding =
+  | "no_session"
+  | "recovery_session"
+  | "same_user_other_session"
+  | "unrelated_user";
+
+/**
+ * Classify the current Auth session against a verified completion marker.
+ * Cleanup may sign out only the original recovery session.
+ */
+export function getPasswordResetCompletionSessionBinding(input: {
+  markerUserId: string;
+  markerSessionId: string;
+  currentUserId: string | null;
+  currentSessionId: string | null;
+}): PasswordResetCompletionSessionBinding {
+  if (!input.currentUserId) {
+    return "no_session";
+  }
+
+  if (input.currentUserId !== input.markerUserId) {
+    return "unrelated_user";
+  }
+
+  if (
+    input.currentSessionId &&
+    input.currentSessionId === input.markerSessionId
+  ) {
+    return "recovery_session";
+  }
+
+  return "same_user_other_session";
 }

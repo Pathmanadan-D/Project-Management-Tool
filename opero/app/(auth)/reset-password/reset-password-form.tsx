@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { getNewPasswordValidationError } from "@/lib/auth/password-policy";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import { PasswordStrengthBar } from "@/features/auth/components/password-strength-bar";
-import { RecoveryGate } from "@/app/(auth)/reset-password/recovery-gate";
+import { InvalidRecoveryState } from "@/app/(auth)/reset-password/invalid-recovery-state";
 
 interface ResetPasswordFormValues {
   password: string;
@@ -24,7 +24,7 @@ interface ResetPasswordFormErrors {
   confirmPassword?: string;
 }
 
-type ResetPasswordViewState = "form" | "expired" | "invalid";
+type ResetPasswordViewState = "form" | "invalid";
 
 const GENERIC_CLIENT_ERROR =
   "Unable to update your password right now. Please try again.";
@@ -54,7 +54,6 @@ function mapServerErrorToViewState(
 ): ResetPasswordViewState | "stay_on_form" {
   switch (code) {
     case "RECOVERY_EXPIRED":
-      return "expired";
     case "RECOVERY_REQUIRED":
     case "RECOVERY_INVALID":
       return "invalid";
@@ -144,7 +143,8 @@ export function ResetPasswordForm() {
     try {
       const result = await updatePassword({ password });
 
-      // Successful updates redirect to /reset-password/success from the action.
+      // Success redirects to /reset-password/success. Trusted expiry redirects
+      // to /reset-password/expired. Both are handled via redirect errors.
       if (!result.success) {
         const nextView = mapServerErrorToViewState(result.code);
 
@@ -182,12 +182,8 @@ export function ResetPasswordForm() {
     }
   }
 
-  if (viewState === "expired") {
-    return <RecoveryGate state="expired" />;
-  }
-
   if (viewState === "invalid") {
-    return <RecoveryGate state="invalid" />;
+    return <InvalidRecoveryState />;
   }
 
   return (

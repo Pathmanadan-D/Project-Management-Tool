@@ -5,10 +5,14 @@ import { createClient } from "@/lib/supabase/server";
 import { meetsOperoPasswordPolicy } from "@/lib/auth/password-policy";
 import {
   clearRecoveryAuthorization,
+  getSignedRecoveryCookieStatus,
   verifyRecoveryAuthorization,
 } from "@/lib/auth/recovery-authorization";
 import { consumeRecoveryGrant } from "@/lib/auth/recovery-grants";
 import { establishPasswordResetCompletion } from "@/lib/auth/password-reset-completion";
+import { establishPasswordResetExpiredView } from "@/lib/auth/password-reset-expired-view";
+import { getAccessTokenSessionId } from "@/lib/auth/jwt-session";
+import { isRedirectError } from "next/dist/client/components/redirect-error";
 
 export type UpdatePasswordErrorCode =
   | "VALIDATION_ERROR"
@@ -125,93 +129,130 @@ export async function updatePassword(
   }
 
   let completedUserId: string | null = null;
+  let completedSessionId: string | null = null;
   let completedJti: string | null = null;
+  let expiredDetected = false;
 
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
+    const cookieStatus = await getSignedRecoveryCookieStatus();
 
-    if (userError || !user) {
-      console.error("updatePassword error: session/user unavailable");
-      return {
-        success: false,
-        error: SESSION_ERROR_MESSAGE,
-        code: "SESSION_ERROR",
-      };
-    }
-
-    const {
-      data: { session },
-      error: sessionError,
-    } = await supabase.auth.getSession();
-
-    if (sessionError || !session?.access_token) {
-      console.error("updatePassword error: session unavailable");
-      return {
-        success: false,
-        error: SESSION_ERROR_MESSAGE,
-        code: "SESSION_ERROR",
-      };
-    }
-
-    const recoveryVerification = await verifyRecoveryAuthorization({
-      userId: user.id,
-      accessToken: session.access_token,
-    });
-
-    if (!recoveryVerification.ok) {
-      const mapped = mapRecoveryVerificationCode(recoveryVerification.code);
-      return {
-        success: false,
-        error: mapped.error,
-        code: mapped.code,
-      };
-    }
-
-    const consumeResult = await consumeRecoveryGrant({
-      jti: recoveryVerification.jti,
-      userId: user.id,
-      sessionId: recoveryVerification.sessionId,
-    });
-
-    if (!consumeResult.ok || consumeResult.code !== "CONSUMED") {
+    if (cookieStatus === "EXPIRED") {
+      expiredDetected = true;
+    } else if (cookieStatus === "INVALID") {
       await clearRecoveryAuthorization();
-      const mapped = mapConsumeFailureCode(consumeResult.code);
-      return {
-        success: false,
-        error: mapped.error,
-        code: mapped.code,
-      };
-    }
-
-    // User-scoped Auth client only — never service role for password updates.
-    const { error: updateError } = await supabase.auth.updateUser({
-      password,
-    });
-
-    if (updateError) {
-      console.error("updatePassword error:", {
-        code: updateError.code,
-        status: updateError.status,
-        name: updateError.name,
-      });
-
-      // Grant already consumed — fail closed; require a new recovery link.
-      await clearRecoveryAuthorization();
-
       return {
         success: false,
         error: RECOVERY_INVALID_MESSAGE,
         code: "RECOVERY_INVALID",
       };
+    } else {
+      const supabase = await createClient();
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        console.error("updatePassword error: session/user unavailable");
+        return {
+          success: false,
+          error: SESSION_ERROR_MESSAGE,
+          code: "SESSION_ERROR",
+        };
+      }
+
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError || !session?.access_token) {
+        console.error("updatePassword error: session unavailable");
+        return {
+          success: false,
+          error: SESSION_ERROR_MESSAGE,
+          code: "SESSION_ERROR",
+        };
+      }
+
+      const recoveryVerification = await verifyRecoveryAuthorization({
+        userId: user.id,
+        accessToken: session.access_token,
+      });
+
+      if (!recoveryVerification.ok) {
+        if (recoveryVerification.code === "EXPIRED") {
+          expiredDetected = true;
+        } else {
+          if (
+            recoveryVerification.code === "INVALID" ||
+            recoveryVerification.code === "USER_MISMATCH" ||
+            recoveryVerification.code === "SESSION_MISMATCH"
+          ) {
+            await clearRecoveryAuthorization();
+          }
+
+          const mapped = mapRecoveryVerificationCode(recoveryVerification.code);
+          return {
+            success: false,
+            error: mapped.error,
+            code: mapped.code,
+          };
+        }
+      } else {
+        const consumeResult = await consumeRecoveryGrant({
+          jti: recoveryVerification.jti,
+          userId: user.id,
+          sessionId: recoveryVerification.sessionId,
+        });
+
+        if (!consumeResult.ok || consumeResult.code !== "CONSUMED") {
+          if (consumeResult.code === "EXPIRED") {
+            expiredDetected = true;
+          } else {
+            await clearRecoveryAuthorization();
+            const mapped = mapConsumeFailureCode(consumeResult.code);
+            return {
+              success: false,
+              error: mapped.error,
+              code: mapped.code,
+            };
+          }
+        } else {
+          // User-scoped Auth client only — never service role for password updates.
+          const { error: updateError } = await supabase.auth.updateUser({
+            password,
+          });
+
+          if (updateError) {
+            console.error("updatePassword error:", {
+              code: updateError.code,
+              status: updateError.status,
+              name: updateError.name,
+            });
+
+            // Grant already consumed — fail closed; require a new recovery link.
+            await clearRecoveryAuthorization();
+
+            return {
+              success: false,
+              error: RECOVERY_INVALID_MESSAGE,
+              code: "RECOVERY_INVALID",
+            };
+          }
+
+          completedUserId = user.id;
+          completedSessionId = recoveryVerification.sessionId;
+          completedJti = recoveryVerification.jti;
+        }
+      }
     }
 
-    completedUserId = user.id;
-    completedJti = recoveryVerification.jti;
   } catch (error) {
+    if (isRedirectError(error)) {
+      throw error;
+    }
+
     console.error("updatePassword error: unexpected failure", {
       name: error instanceof Error ? error.name : "unknown",
     });
@@ -223,7 +264,22 @@ export async function updatePassword(
     };
   }
 
-  if (!completedUserId || !completedJti) {
+  if (expiredDetected) {
+    await clearRecoveryAuthorization();
+    const expiredMarker = await establishPasswordResetExpiredView();
+
+    if (!expiredMarker.success) {
+      return {
+        success: false,
+        error: SYSTEM_ERROR_MESSAGE,
+        code: "SYSTEM_ERROR",
+      };
+    }
+
+    redirect("/reset-password/expired", RedirectType.replace);
+  }
+
+  if (!completedUserId || !completedSessionId || !completedJti) {
     return {
       success: false,
       error: SYSTEM_ERROR_MESSAGE,
@@ -237,17 +293,38 @@ export async function updatePassword(
 
   try {
     const supabase = await createClient();
-    const { error: signOutError } = await supabase.auth.signOut({
-      scope: "local",
-    });
+    const {
+      data: { user: cleanupUser },
+    } = await supabase.auth.getUser();
+    const {
+      data: { session: cleanupSession },
+    } = await supabase.auth.getSession();
+    const cleanupSessionId = cleanupSession?.access_token
+      ? getAccessTokenSessionId(cleanupSession.access_token)
+      : null;
 
-    if (signOutError) {
-      console.error("updatePassword cleanup error:", {
-        name: signOutError.name,
-        status: signOutError.status,
-      });
-    } else {
+    const isRecoverySession =
+      cleanupUser?.id === completedUserId &&
+      cleanupSessionId === completedSessionId;
+
+    if (!cleanupUser) {
       cleanupComplete = true;
+    } else if (!isRecoverySession) {
+      // Password is already updated. Do not sign out an unrelated or later session.
+      cleanupComplete = true;
+    } else {
+      const { error: signOutError } = await supabase.auth.signOut({
+        scope: "local",
+      });
+
+      if (signOutError) {
+        console.error("updatePassword cleanup error:", {
+          name: signOutError.name,
+          status: signOutError.status,
+        });
+      } else {
+        cleanupComplete = true;
+      }
     }
   } catch (error) {
     console.error("updatePassword cleanup error: unexpected failure", {
@@ -257,6 +334,7 @@ export async function updatePassword(
 
   const markerResult = await establishPasswordResetCompletion({
     userId: completedUserId,
+    sessionId: completedSessionId,
     jti: completedJti,
     cleanupComplete,
   });

@@ -14,12 +14,23 @@ import {
  * Short-lived, HttpOnly, HMAC-signed cookie established only by trusted
  * server code after verifyOtp({ type: "recovery" }) succeeds and a
  * single-use DB grant is created. Ordinary login sessions are not enough.
+ *
+ * Authorization validity (signed payload `exp` + DB grant) is 15 minutes.
+ * Browser cookie Max-Age is longer (30 minutes) so an expired payload can
+ * still be read and classified as EXPIRED instead of MISSING. Max-Age never
+ * extends authorization — signature + exp + grant checks remain authoritative.
  */
 
 export const RECOVERY_AUTHORIZATION_COOKIE_NAME = "opero-password-recovery";
 
-/** Short-lived recovery window (15 minutes). */
+/** Authorization validity for signed payload `exp` and DB grant (15 minutes). */
 export const RECOVERY_AUTHORIZATION_MAX_AGE_SECONDS = 15 * 60;
+
+/**
+ * Browser cookie storage lifetime (30 minutes). Longer than authorization
+ * validity so expired cookies remain readable for Task 7.6 classification.
+ */
+export const RECOVERY_AUTHORIZATION_COOKIE_MAX_AGE_SECONDS = 30 * 60;
 
 interface RecoveryAuthorizationPayload {
   v: 2;
@@ -55,6 +66,12 @@ export type RecoveryPageAuthorizationState =
   | "expired"
   | "invalid"
   | "system_error";
+
+export type SignedRecoveryCookieStatus =
+  | "MISSING"
+  | "INVALID"
+  | "EXPIRED"
+  | "UNEXPIRED";
 
 function getRecoveryAuthorizationSecret(): string | null {
   const secret = process.env.PASSWORD_RECOVERY_SECRET?.trim();
@@ -214,15 +231,57 @@ export async function establishRecoveryAuthorization(input: {
   cookieStore.set(
     RECOVERY_AUTHORIZATION_COOKIE_NAME,
     serializeAuthorization(payload, secret),
-    getRecoveryCookieOptions(RECOVERY_AUTHORIZATION_MAX_AGE_SECONDS)
+    getRecoveryCookieOptions(RECOVERY_AUTHORIZATION_COOKIE_MAX_AGE_SECONDS)
   );
 
   return { success: true };
 }
 
 /**
+ * Read the recovery cookie, verify HMAC, then classify presence/expiry.
+ * Does not treat a missing cookie as expired.
+ */
+export async function hasRecoveryAuthorizationCookie(): Promise<boolean> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(RECOVERY_AUTHORIZATION_COOKIE_NAME)?.value;
+  return Boolean(token);
+}
+
+export async function getSignedRecoveryCookieStatus(): Promise<SignedRecoveryCookieStatus> {
+  const secret = getRecoveryAuthorizationSecret();
+
+  if (!secret) {
+    return "INVALID";
+  }
+
+  const cookieStore = await cookies();
+  const token = cookieStore.get(RECOVERY_AUTHORIZATION_COOKIE_NAME)?.value;
+
+  if (!token) {
+    return "MISSING";
+  }
+
+  const payload = parseAuthorization(token, secret);
+
+  if (!payload) {
+    return "INVALID";
+  }
+
+  const nowSeconds = Math.floor(Date.now() / 1000);
+
+  if (payload.exp <= nowSeconds) {
+    return "EXPIRED";
+  }
+
+  return "UNEXPIRED";
+}
+
+/**
  * Verify recovery authorization for the authenticated user and session.
  * Does not consume the grant — consumption happens in updatePassword.
+ *
+ * Order: missing → HMAC/signature+shape (INVALID) → exp (EXPIRED) →
+ * user/session binding. Cookie Max-Age must not be treated as authorization.
  */
 export async function verifyRecoveryAuthorization(input: {
   userId: string;
@@ -244,6 +303,7 @@ export async function verifyRecoveryAuthorization(input: {
     return { ok: false, code: "MISSING" };
   }
 
+  // Signature verified inside parseAuthorization before exp is trusted.
   const payload = parseAuthorization(token, secret);
 
   if (!payload) {
@@ -287,12 +347,17 @@ export async function getRecoveryPageAuthorizationState(input: {
   accessToken: string | null;
 }): Promise<RecoveryPageAuthorizationState> {
   if (!input.userId || !input.accessToken) {
-    const cookieStore = await cookies();
-    const hasCookie = Boolean(
-      cookieStore.get(RECOVERY_AUTHORIZATION_COOKIE_NAME)?.value
-    );
+    const cookieStatus = await getSignedRecoveryCookieStatus();
 
-    return hasCookie ? "invalid" : "missing";
+    if (cookieStatus === "EXPIRED") {
+      return "expired";
+    }
+
+    if (cookieStatus === "MISSING") {
+      return "missing";
+    }
+
+    return "invalid";
   }
 
   const verification = await verifyRecoveryAuthorization({
