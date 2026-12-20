@@ -149,8 +149,11 @@ Priority 8 status: Completed with documented testing limitations. Comprehensive 
 
 ## Priority 9 — Placeholder Pages
 
-- [ ] Task 9.1 — Build Privacy Policy static page
-- [ ] Task 9.2 — Build Terms of Service static page
+- [x] Task 9.1 — Build Privacy Policy static page
+- [x] Task 9.2 — Build Terms of Service static page
+  - Implementation and combined Priority 9 regression accepted. Both legal pages reuse the shared standalone layout, inherit the global theme preference, and remain accessible while signed out and signed in. Remaining manual checks passed, including signed-in access, session preservation, keyboard navigation, and focus indicators. Existing login/register ESLint baseline errors remain FAIL and are preserved for Priority 10/11. Complete legal content is deferred until pre-production preparation. Do not begin Priority 10 until this completion is reviewed.
+
+Priority 9 status: Complete. Placeholder legal pages are in place. Complete legal content is deferred until pre-production preparation. Existing baseline ESLint errors remain for Priority 10/11.
 
 ---
 

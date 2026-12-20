@@ -26,10 +26,18 @@ function isDashboardRoute(pathname: string): boolean {
   return pathname === "/dashboard" || pathname.startsWith("/dashboard/");
 }
 
+function isLegalRoute(pathname: string): boolean {
+  return pathname === "/privacy-policy" || pathname === "/terms-of-service";
+}
+
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
-  const hideNavbar = isAuthRoute(pathname);
+  const hideNavbar = isAuthRoute(pathname) || isLegalRoute(pathname);
   const showNavbarThemeToggle = !isDashboardRoute(pathname);
+
+  if (isLegalRoute(pathname)) {
+    return children;
+  }
 
   return (
     <>

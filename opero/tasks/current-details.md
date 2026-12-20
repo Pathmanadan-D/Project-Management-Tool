@@ -6588,59 +6588,374 @@ These items must not be introduced without a demonstrated requirement and explic
 ---
 
 
-## Priority 9 — Placeholder Pages
+## **Priority 9 — Placeholder Pages**
+
+**Objective:**
+
+Build professional, responsive standalone legal placeholder pages for Opero that are accessible from the authentication module.
+
+Both pages must follow the existing Opero design system, support light and dark themes, and provide a consistent reading experience.
+
+These pages are temporary placeholders. Complete legal documents will be provided before production release.
+
+**Scope:**
+
+* Privacy Policy page  
+* Terms of Service page  
+* Shared legal page layout  
+* Authentication form link verification  
+* Responsive design and theme compatibility
+
+**Out of Scope:**
+
+* Actual legal policy drafting  
+* Backend integration  
+* Database changes  
+* Authentication logic changes  
+* Consent tracking  
+* Cookie consent management  
+* Landing page development
 
 ---
 
-### Task 9.1 — Build Privacy Policy static page
+### **Task 9.1 — Build Privacy Policy Static Page**
 
-Goal:
-Create a simple Privacy Policy page linked from auth forms.
+**Goal:**
+
+Build a professional standalone Privacy Policy placeholder page that users can access from the Opero authentication forms without requiring authentication.
+
+#### **Requirements**
+
+**1\. Route and Page Structure**
+
+* Route: `/privacy-policy`  
+* Inspect the existing Privacy Policy placeholder route before implementation.  
+* Update the existing page instead of creating a duplicate route.  
+* Use a standalone page structure.  
+* Do not use the shared Auth Layout or Dashboard Layout.  
+* The page must be accessible to both authenticated and unauthenticated users.  
+* Do not introduce authentication checks or protected-route behaviour.
+
+**2\. Page Header**
+
+* Display the existing Opero logo and brand name using the established branding.  
+* Make the logo clickable and link it to `/`.  
+* Provide a clean, minimal header.  
+* Maintain consistent spacing and alignment.  
+* Do not introduce unnecessary navigation items.  
+* Preserve the existing global theme configuration.
+
+**3\. Main Content**
+
+Display the following content:
+
+Page title:
+
+"Privacy Policy"
+
+Placeholder message:
+
+"This privacy policy will be updated soon."
+
+* Use a clear visual hierarchy between the page title and body content.  
+* Use semantic HTML elements.  
+* Display only the approved placeholder content.  
+* Do not generate actual legal clauses, effective dates, company details, or unsupported privacy commitments.
+
+**4\. Shared Legal Page Layout**
+
+Create a lightweight reusable legal page layout or component that can also be used in Task 9.2.
+
+The shared component should support:
+
+* Page title  
+* Page content  
+* Opero branding  
+* Standalone page structure  
+* Responsive content container  
+* Light and dark theme compatibility
+
+Follow the existing project architecture and component organization.
+
+Avoid unnecessary abstraction or duplication.
+
+**5\. Design Requirements**
+
+* Maintain a clean, minimal, professional SaaS appearance.  
+* Use the existing Opero design tokens and typography.  
+* Use the existing primary brand color: `#3B82F6`.  
+* Use `#2563EB` for applicable primary hover states.  
+* Reuse existing theme-aware background, foreground, border and muted-text colors.  
+* Do not introduce a separate color palette.  
+* Use a centered content container with a comfortable reading width.  
+* Use appropriate vertical spacing and responsive horizontal padding.  
+* Avoid unnecessary illustrations, animations, gradients and decorative cards.  
+* Ensure the page occupies at least the viewport height.
+
+**6\. Responsive Design**
+
+Ensure the page works correctly on:
+
+* Desktop  
+* Tablet  
+* Mobile
 
 Requirements:
-- Route: `/privacy-policy`
-- Title: "Privacy Policy"
-- Placeholder content: "This privacy policy will be updated soon."
-- Clean layout consistent with Opero design
-- No auth layout — standalone page
-- Logo at top linking back to `/`
 
-Design:
-- Responsive layout
-- Centered content container
-- Comfortable reading width (max-width)
-- Supports light and dark mode
-- Uses Opero typography styles
+* No horizontal overflow.  
+* No overlapping elements.  
+* Logo remains visible and accessible.  
+* Text remains readable at smaller screen sizes.  
+* Content container adapts to available screen width.
 
-Output:
-`/privacy-policy` page loads correctly and is linkable from auth pages
+**7\. Theme Support**
+
+* Support both existing light and dark themes.  
+* Reuse the global Opero theme provider.  
+* Ensure readable text contrast in both themes.  
+* Do not create a separate theme provider.  
+* Preserve the user's existing theme preference.
+
+**8\. Accessibility**
+
+* Use a single primary `h1` heading.  
+* Use semantic header and main elements.  
+* Provide an accessible name for the logo link.  
+* Ensure keyboard navigation works.  
+* Preserve visible keyboard focus indicators.  
+* Maintain sufficient text contrast.
+
+**9\. Page Metadata**
+
+Configure appropriate page metadata:
+
+* Title: `Privacy Policy | Opero`  
+* Description: `Privacy Policy information for Opero.`
+
+Follow the existing Next.js metadata conventions.
+
+**10\. Authentication Form Integration**
+
+* Inspect existing Privacy Policy links in authentication forms.  
+* Confirm they navigate to `/privacy-policy`.  
+* Ensure the links remain accessible to unauthenticated users.  
+* Correct broken route references only if necessary.  
+* Preserve existing registration form behaviour, Terms acceptance validation and authentication functionality.  
+* Do not redesign authentication forms.
+
+#### **Testing**
+
+Verify the following:
+
+* `/privacy-policy` loads without a 404 or runtime error.  
+* The correct page title and placeholder message appear.  
+* Opero logo is displayed correctly.  
+* Clicking the logo navigates to `/`.  
+* The page does not use the Auth Layout or Dashboard Layout.  
+* The page is accessible while signed out.  
+* The page remains accessible while signed in.  
+* Existing Privacy Policy links navigate correctly.  
+* Desktop, tablet and mobile layouts render correctly.  
+* Light and dark themes render correctly.  
+* No horizontal overflow or broken layout.  
+* Keyboard navigation and focus indicators work.  
+* Page metadata is correct.  
+* TypeScript and scoped ESLint checks pass.
+
+Do not request verification emails or create new test accounts.
+
+#### **Expected Output**
+
+* A fully functional `/privacy-policy` static placeholder page.  
+* A reusable legal page layout ready for Task 9.2.  
+* Responsive and theme-aware styling consistent with Opero.  
+* Working Privacy Policy links from authentication forms.  
+* No backend, database or authentication logic changes.  
+* No newly introduced TypeScript or ESLint errors.
+
+Report changed files, test results and any limitations.
+
+Do not begin Task 9.2 until Task 9.1 is reviewed and approved.
 
 ---
 
-### Task 9.2 — Build Terms of Service static page
+### **Task 9.2 — Build Terms of Service Static Page**
 
-Goal:
-Create a simple Terms of Service page linked from auth forms.
+**Goal:**
+
+Build a professional standalone Terms of Service placeholder page using the shared legal page layout created in Task 9.1.
+
+#### **Requirements**
+
+**1\. Route and Page Structure**
+
+* Route: `/terms-of-service`  
+* Inspect the existing Terms of Service placeholder route.  
+* Update the existing page instead of creating a duplicate route.  
+* Reuse the shared legal page layout created in Task 9.1.  
+* Do not use the Auth Layout or Dashboard Layout.  
+* The page must be accessible to authenticated and unauthenticated users.  
+* Do not introduce authentication checks.
+
+**2\. Page Header**
+
+* Reuse the shared Opero branding and header.  
+* Display the Opero logo and brand name.  
+* Make the logo clickable and link it to `/`.  
+* Maintain the same header structure, alignment and spacing as the Privacy Policy page.  
+* Do not duplicate the shared header implementation.
+
+**3\. Main Content**
+
+Display the following content:
+
+Page title:
+
+"Terms of Service"
+
+Placeholder message:
+
+"Terms of service will be updated soon."
+
+* Use the shared legal page content structure.  
+* Maintain a clear visual hierarchy.  
+* Use semantic HTML elements.  
+* Do not generate actual legal terms, effective dates, contractual clauses or unsupported commitments.
+
+**4\. Design Requirements**
+
+Maintain complete visual consistency with the Privacy Policy page, including:
+
+* Page background  
+* Header structure  
+* Logo placement  
+* Typography  
+* Heading size  
+* Content width  
+* Horizontal and vertical spacing  
+* Brand colors  
+* Theme-aware styling
+
+Reuse existing components and design tokens.
+
+Do not introduce unnecessary page-specific styling or duplicate layout code.
+
+**5\. Responsive Design**
+
+Ensure the page works correctly on:
+
+* Desktop  
+* Tablet  
+* Mobile
 
 Requirements:
-- Route: `/terms-of-service`
-- Title: "Terms of Service"
-- Placeholder content: "Terms of service will be updated soon."
-- Clean layout consistent with Opero design
-- No auth layout — standalone page
-- Logo at top linking back to `/`
 
-Design:
-- Responsive layout
-- Centered content container
-- Comfortable reading width (max-width)
-- Supports light and dark mode
-- Uses Opero typography styles
+* No horizontal overflow.  
+* No overlapping elements.  
+* Readable typography.  
+* Responsive content width and padding.  
+* Consistent behaviour with the Privacy Policy page.
 
-Output:
-`/terms-of-service` page loads correctly and is linkable from auth pages
+**6\. Theme Support**
+
+* Support the existing light and dark themes.  
+* Reuse the global Opero theme provider.  
+* Preserve the user's existing theme preference.  
+* Maintain appropriate text and background contrast.
+
+**7\. Accessibility**
+
+* Use a single primary `h1` heading.  
+* Use semantic page structure.  
+* Ensure the logo link has an accessible name.  
+* Support keyboard navigation.  
+* Preserve visible focus indicators.  
+* Maintain readable text contrast.
+
+**8\. Page Metadata**
+
+Configure appropriate page metadata:
+
+* Title: `Terms of Service | Opero`  
+* Description: `Terms of Service information for Opero.`
+
+Follow the existing Next.js metadata conventions.
+
+**9\. Authentication Form Integration**
+
+* Inspect existing Terms of Service links in authentication forms.  
+* Confirm they navigate to `/terms-of-service`.  
+* Correct broken route references only if necessary.  
+* Preserve the existing Terms acceptance checkbox and validation behaviour.  
+* Ensure users can access both legal pages without authentication.  
+* Do not modify registration or login logic.
+
+**10\. Shared Layout Verification**
+
+Confirm that both legal pages:
+
+* Reuse the same shared legal page layout.  
+* Maintain consistent branding and styling.  
+* Do not contain unnecessary duplicated components.  
+* Remain independent of the Auth Layout and Dashboard Layout.  
+* Can support complete legal content in the future without major layout changes.
+
+#### **Testing**
+
+**Terms of Service Page:**
+
+* `/terms-of-service` loads without a 404 or runtime error.  
+* The correct title and placeholder message appear.  
+* Opero logo is displayed correctly.  
+* Logo navigation to `/` works.  
+* The page is accessible while signed out.  
+* The page remains accessible while signed in.  
+* Existing Terms of Service links navigate correctly.  
+* Desktop, tablet and mobile layouts render correctly.  
+* Light and dark themes render correctly.  
+* Keyboard navigation and focus indicators work.  
+* Page metadata is correct.
+
+**Combined Priority 9 Regression:**
+
+* Privacy Policy page still works correctly.  
+* Terms of Service page works correctly.  
+* Both pages maintain consistent visual design.  
+* Both pages reuse the shared legal page layout.  
+* Authentication form legal links work correctly.  
+* Registration Terms acceptance behaviour remains unchanged.  
+* Login and Register pages remain accessible.  
+* No authentication or session behaviour is changed.  
+* No new console or runtime errors.
+
+**Code Quality:**
+
+* Run `npx tsc --noEmit`.  
+* Run scoped ESLint on Priority 9 files.  
+* Run full-project lint and distinguish existing baseline errors from newly introduced errors.  
+* Do not fix unrelated baseline errors without approval.
+
+Reuse existing test evidence where applicable.
+
+Do not request verification emails, create new test accounts, change Supabase settings or execute SQL.
+
+#### **Expected Output**
+
+* A fully functional `/terms-of-service` static placeholder page.  
+* Both legal pages share a reusable, consistent layout.  
+* Responsive design with light and dark theme support.  
+* Working legal links from authentication forms.  
+* Existing authentication behaviour remains unchanged.  
+* No newly introduced TypeScript or ESLint errors.  
+* Priority 9 implementation and testing report.
+
+Report changed files, test results and any remaining limitations.
+
+Do not mark Priority 9 complete or begin Priority 10 until the final report is reviewed and approved.
 
 ---
+
+
 
 ## Priority 10 — Session & Security
 
