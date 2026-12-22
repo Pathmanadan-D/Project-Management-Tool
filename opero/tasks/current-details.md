@@ -6957,126 +6957,1308 @@ Do not mark Priority 9 complete or begin Priority 10 until the final report is r
 
 
 
-## Priority 10 — Session & Security
+## **Priority 10 — Session & Security**
+
+**Objective:**
+
+Implement secure and reliable authentication session management, server-side route protection, authenticated-user redirects, automatic session refresh, logout and authentication security verification for Opero.
+
+Extend the existing Next.js App Router and Supabase SSR authentication architecture without breaking previously completed authentication modules.
+
+### **Existing Authentication Architecture**
+
+The implementation must preserve:
+
+* Supabase Auth and `@supabase/ssr`  
+* Existing server and browser Supabase clients  
+* Existing authentication helper functions  
+* Email/password authentication  
+* Google OAuth authentication  
+* Remember Me functionality  
+* Forgot Password functionality  
+* Password recovery authorization grants  
+* Secure Reset Password flow  
+* PKCE-based email verification  
+* Signed signup verification markers  
+* Signed verification success markers  
+* Existing authentication callback routes  
+* Existing light and dark theme preferences
+
+### **General Security Requirements**
+
+* Never trust authentication state based only on cookie presence.  
+* Never use unverified JWT payloads as proof of authentication.  
+* Do not use `getSession()` alone as the server-side authorization authority.  
+* Use a trusted Supabase authentication validation method supported by the installed SDK version.  
+* Do not expose service-role keys, signing secrets, passwords, access tokens or refresh tokens.  
+* Do not log raw authentication cookies, authorization codes or JWTs.  
+* Preserve existing Supabase Row Level Security policies.  
+* Middleware route protection must not replace server-side authorization or database RLS.  
+* Fail closed when authentication cannot be safely established.  
+* Distinguish missing or invalid sessions from temporary infrastructure failures where possible.  
+* Do not silently weaken existing security controls.  
+* Do not introduce unnecessary dependencies or architectural changes.  
+* Follow the existing project architecture, `context.md` and `rules.md`.
+
+### **Scope**
+
+* Middleware and session validation  
+* Dashboard route protection  
+* Authenticated-user redirects  
+* Session refresh and persistence  
+* Secure logout  
+* Cookie and JWT security audit  
+* Essential authentication security testing
+
+### **Out of Scope**
+
+* Multi-factor authentication  
+* Device management dashboard  
+* Advanced session management UI  
+* Custom JWT implementation  
+* Custom authentication provider  
+* Account deletion  
+* Role-based workspace authorization  
+* Advanced audit logging  
+* Complete production penetration testing  
+* Full authentication regression suite reserved for Priority 11
+
+Do not modify Supabase settings, execute SQL, change email templates or introduce database migrations without explicit approval.
 
 ---
 
-### Task 10.1 — Harden middleware.ts
+### **Task 10.1 — Audit and Harden Middleware**
 
-Goal:
-Add full session checking and route enforcement to middleware.ts.
+**Goal:**
+
+Inspect and extend the existing middleware and Supabase SSR session infrastructure to provide a reliable foundation for route protection and session refresh.
+
+#### **Requirements**
+
+**1\. Existing Architecture Investigation**
+
+Before modifying code, inspect:
+
+* Installed Next.js version  
+* Installed `@supabase/ssr` version  
+* Installed `@supabase/supabase-js` version  
+* Existing `middleware.ts` or version-appropriate middleware entry point  
+* Existing middleware session helper  
+* Server Supabase client  
+* Browser Supabase client  
+* Authentication helper functions  
+* Login and registration server actions  
+* Remember Me implementation  
+* Google OAuth callback  
+* Password recovery callback  
+* Email verification callback  
+* Existing cookie configuration
+
+Identify the current session validation, cookie handling and token refresh behaviour.
+
+Do not assume middleware is still the original Task 3.6 skeleton.
+
+Preserve all security-related changes introduced during previous priorities.
+
+If the installed Next.js version uses a newer middleware convention, report the compatibility implications before performing a migration. Do not rename or restructure middleware unnecessarily.
+
+**2\. Supabase SSR Middleware Client**
+
+Use the existing Supabase SSR architecture and `createServerClient` from `@supabase/ssr`.
 
 Requirements:
-- Read session from Supabase cookie using `createServerClient` from `@supabase/ssr`
-- Check session on every request to protected routes
-- Pass session result to route protection logic
-- Refresh session token if needed (Supabase SSR handles this automatically)
-- Replace the skeleton from Task 3.6 with real logic
 
-Output:
-middleware.ts reads and validates session on every request to protected routes
+* Read authentication cookies from the incoming request.  
+* Use the supported cookie adapter for the installed SSR package version.  
+* Support reading and writing multiple cookies, including chunked authentication cookies.  
+* Make refreshed authentication cookies available to downstream server components when required.  
+* Propagate updated cookies to the outgoing browser response.  
+* Preserve cookie options and existing Remember Me behaviour.  
+* Preserve unrelated cookies and preferences.
 
----
+Do not introduce a service-role client into middleware.
 
-### Task 10.2 — Redirect unauthenticated users to /login
+**3\. Trusted Authentication Validation**
 
-Goal:
-Protect all dashboard routes so unauthenticated users cannot access them.
+Implement or reuse a trusted authentication validation mechanism.
 
-Requirements:
-- If no valid session → redirect to `/login`
-- Protected routes: everything under `/(dashboard)/`
-- Redirect happens in middleware before the page renders
-- No flash of protected content
-
-Output:
-Unauthenticated users are redirected to `/login` when accessing protected routes
-
----
-
-### Task 10.3 — Redirect authenticated users away from /login and /register
-
-Goal:
-Prevent logged-in users from accessing auth pages.
+Use `supabase.auth.getUser()` or another supported, appropriately verified Supabase method when suitable for the installed SDK and security requirements.
 
 Requirements:
-- If valid session exists and user visits `/login` → redirect to `/dashboard`
-- If valid session exists and user visits `/register` → redirect to `/dashboard`
-- Same for `/forgot-password` if session exists
-- Do NOT redirect authenticated users away from /reset-password — reset flow may require Supabase temporary tokens and aggressive middleware can break it
-- Authenticated users visiting /verify-email may be redirected to /dashboard if verification is already complete (confirm behaviour during Task 8.1)
 
-Output:
-Logged-in users cannot access auth pages — they are redirected to `/dashboard`
+* Do not trust raw cookie values.  
+* Do not authorize protected access using `getSession()` alone.  
+* Do not authorize protected access using an unverified decoded JWT.  
+* Distinguish a verified authenticated user from an unauthenticated request.  
+* Handle missing, malformed, expired and revoked session conditions safely.  
+* Document the limitations of the selected validation method, including token revocation behaviour where applicable.
 
----
+Avoid unnecessary duplicate authentication requests when existing trusted results can be safely reused.
 
-### Task 10.4 — Implement session refresh
+**4\. Middleware Response and Cookie Handling**
 
-Goal:
-Ensure sessions are kept alive automatically by Supabase SSR.
+Ensure middleware preserves authentication cookie changes across:
 
-Requirements:
-- Supabase SSR auto-refreshes the session token via middleware
-- Confirm `updateSession` is called in middleware to keep session fresh
-- Confirm session cookie is updated on each request when needed
+* Normal responses  
+* Redirect responses  
+* Existing verification callback forwarding  
+* Session refresh responses  
+* Authentication failure handling
 
-Output:
-Sessions refresh automatically. Users are not unexpectedly logged out during active use.
+Do not create a replacement response that accidentally discards updated Supabase cookies.
 
----
+Preserve existing security headers, including applicable verification-route cache and referrer protections.
 
-### Task 10.5 — Implement Logout
+Do not cache or share personalized authenticated responses across users.
 
-Goal:
-Allow users to log out and have their session fully cleared.
+**5\. Middleware Matcher**
 
-Requirements:
-- Create `/actions/auth/sign-out.ts` server action
-- Call `supabase.auth.signOut()`
-- Clear session cookie
-- Redirect to `/login` after logout
-- Wire the Logout button on the dashboard placeholder to the signOut server action
-- After logout, user must not be able to access /dashboard without signing in again
-
-Output:
-Logout clears session, deletes cookie, and redirects to `/login`
-
----
-
-### Task 10.6 — Verify httpOnly cookie and JWT security
-
-Goal:
-Confirm the session is stored securely and JWT is not exposed to client JavaScript.
+Inspect and configure middleware matching appropriately.
 
 Requirements:
-- After login, open browser DevTools → Application → Cookies
-- Confirm Supabase session cookie is httpOnly
-- Check localStorage: confirm no JWT token is stored there
-- Check sessionStorage: confirm no JWT token is stored there
-- Confirm cookie has Secure flag in production (Vercel)
 
-Output:
-JWT confirmed stored only in httpOnly cookie. Not accessible via client JavaScript.
+* Include protected application routes.  
+* Include authentication pages requiring redirect decisions.  
+* Preserve existing callback and verification processing.  
+* Exclude unnecessary static assets, framework assets, images and other irrelevant requests where safe.  
+* Avoid running unnecessary authentication validation for static public content.  
+* Do not accidentally exclude protected routes or sensitive server endpoints.
+
+Document which routes are included and excluded.
+
+**6\. Error Handling**
+
+Handle expected authentication errors safely.
+
+Requirements:
+
+* Missing session must not cause an unhandled exception.  
+* Invalid authentication state must not authorize protected access.  
+* Temporary Supabase or network failures must not expose protected content.  
+* Do not automatically destroy a potentially recoverable session solely because of a temporary infrastructure failure.  
+* Avoid redirect loops and repeated authentication attempts.  
+* Do not expose raw provider error details to users.
+
+Use sanitized diagnostic logging only when necessary.
+
+**7\. Existing Authentication Flow Preservation**
+
+Preserve existing handling for:
+
+* `/auth/callback`  
+* `/auth/confirm`  
+* `/auth/verify-email`  
+* `/verify-email`  
+* `/verify-email/clear`  
+* `/verify-email/clear-fragment`  
+* `/reset-password`  
+* Existing Reset Password success, expired and invalid-state routes
+
+Inspect the actual project routes and include any additional existing authentication processing endpoints.
+
+Do not apply generic authenticated-user redirects to callback or cleanup routes.
+
+#### **Testing**
+
+Verify:
+
+* Middleware loads without runtime errors.  
+* Supabase SSR client uses the supported cookie adapter.  
+* Missing authentication cookies are handled safely.  
+* Invalid authentication cookies do not produce trusted authentication state.  
+* A valid existing session can be recognized.  
+* Cookie updates are preserved when responses are returned.  
+* Existing callback routes retain their expected behaviour.  
+* Verification-specific security headers remain intact.  
+* Public legal pages remain accessible.  
+* Static assets load correctly.  
+* TypeScript and scoped ESLint checks pass.
+
+Full dashboard route enforcement belongs to Task 10.2.
+
+#### **Expected Output**
+
+* Audited and hardened middleware/session infrastructure.  
+* Trusted authentication validation.  
+* Reliable SSR cookie propagation.  
+* Preserved authentication callbacks and security controls.  
+* Documented matcher and validation strategy.  
+* No newly introduced TypeScript or ESLint errors.
+
+Report the existing architecture, implementation decisions, changed files, test evidence and limitations.
+
+Do not begin Task 10.2 until Task 10.1 is reviewed and approved.
 
 ---
 
-### Task 10.7 — Test middleware behaviour
+### **Task 10.2 — Enforce Protected Dashboard Routes**
 
-Goal:
-Confirm all middleware route protection scenarios work correctly.
+**Goal:**
 
-Test cases:
-- Visit `/dashboard` without session → redirects to `/login`
-- Visit `/login` while logged in → redirects to `/dashboard`
-- Visit `/register` while logged in → redirects to `/dashboard`
-- Session expires → next visit to protected route redirects to `/login`
-- Logout → session cleared → `/dashboard` no longer accessible
+Prevent unauthenticated users from accessing protected Opero application pages.
 
-Output:
-All middleware test cases pass. Route protection is working correctly.
+#### **Requirements**
+
+**1\. Protected Route Inventory**
+
+Inspect the existing `app/(dashboard)/` route group and identify all actual public URL paths.
+
+Requirements:
+
+* Protect `/dashboard`.  
+* Protect all other existing routes belonging to the dashboard route group.  
+* Include applicable nested routes.  
+* Establish a maintainable convention for protecting future dashboard routes.
+
+Next.js route groups do not appear in browser URLs.
+
+Do not attempt to protect routes by matching the literal `/(dashboard)/` URL.
+
+Document the actual protected route inventory before implementation.
+
+**2\. Middleware Route Enforcement**
+
+For protected page requests:
+
+* Validate authentication using the trusted mechanism established in Task 10.1.  
+* Allow authenticated users with a valid session to continue.  
+* Redirect unauthenticated users to `/login`.  
+* Attempt supported session refresh when appropriate.  
+* Do not render protected content before authentication is established.  
+* Preserve required authentication cookie updates on redirects.
+
+Do not rely on client-side redirects as the primary security mechanism.
+
+**3\. Server-Side Authorization Boundary**
+
+Implement or verify an appropriate server-side authentication guard for protected application access.
+
+Requirements:
+
+* Do not rely exclusively on middleware.  
+* Protect sensitive server-side data access.  
+* Verify authentication within applicable protected server actions and route handlers.  
+* Use the existing trusted authentication helpers where appropriate.  
+* Ensure future sensitive data operations can enforce user and workspace authorization.
+
+A protected layout may provide an additional page-level guard, but it must not be treated as the sole authorization boundary for sensitive data access.
+
+Do not implement workspace role authorization in this task.
+
+**4\. Public Route Preservation**
+
+Keep existing public routes accessible without authentication, including:
+
+* `/`  
+* `/login`  
+* `/register`  
+* `/forgot-password`  
+* `/reset-password`  
+* `/verify-email`  
+* `/privacy-policy`  
+* `/terms-of-service`
+
+Preserve existing authentication callback, recovery and verification-processing routes.
+
+Public access to recovery and verification pages does not authorize their sensitive operations.
+
+Their existing server-side authorization requirements must remain intact.
+
+**5\. Redirect Behaviour**
+
+* Redirect unauthenticated protected-page requests to `/login`.  
+* Avoid redirect loops.  
+* Do not expose sensitive URL parameters.  
+* Do not introduce arbitrary external redirect destinations.  
+* Preserve existing login success navigation to `/dashboard`.
+
+A return-to or `next` parameter is not required for this task.
+
+Do not introduce one unless explicitly approved and securely validated.
+
+**6\. Protected Content Rendering**
+
+Ensure:
+
+* No flash of protected dashboard content while signed out.  
+* No protected user information in unauthorized responses.  
+* No protected data returned solely because a client-side layout is hidden.  
+* Browser refresh and direct URL navigation enforce the same protection.  
+* Client-side navigation cannot bypass server-side authorization.
+
+#### **Testing**
+
+Verify:
+
+* Signed-out `/dashboard` redirects to `/login`.  
+* Signed-out access to each existing protected route is rejected.  
+* Nested protected routes follow the same rule.  
+* Authenticated users can access `/dashboard`.  
+* Authenticated users can access other existing protected routes.  
+* Refreshing a protected page preserves valid authenticated access.  
+* Direct URL access and client-side navigation enforce protection.  
+* Invalid authentication cookies do not authorize access.  
+* Public landing and legal pages remain accessible.  
+* Authentication callback and recovery routes remain functional.  
+* No redirect loops or protected-content flash.  
+* TypeScript and scoped ESLint checks pass.
+
+Use existing test accounts.
+
+Do not create accounts or request verification emails.
+
+#### **Expected Output**
+
+* Dashboard routes are protected before unauthorized content renders.  
+* Authenticated users retain normal access.  
+* Protected server-side access does not rely solely on middleware.  
+* Public and authentication-processing routes remain accessible as intended.  
+* Maintainable protected-route configuration.
+
+Report changed files, protected route inventory, test results and limitations.
+
+Do not begin Task 10.3 until Task 10.2 is reviewed and approved.
 
 ---
+
+### **Task 10.3 — Implement Authenticated-User Redirects**
+
+**Goal:**
+
+Prevent authenticated users from unnecessarily accessing guest-only authentication pages while preserving legitimate password recovery and email verification flows.
+
+#### **Requirements**
+
+**1\. Guest-Only Routes**
+
+Apply authenticated-user redirect behaviour to:
+
+* `/login`  
+* `/register`  
+* `/forgot-password`
+
+If a valid authenticated session exists, redirect the user to `/dashboard`.
+
+If no valid authenticated session exists, allow the requested page to render.
+
+Use trusted server-side authentication validation.
+
+**2\. Existing Redirect Logic**
+
+Inspect the existing server-side redirects in Login and Register pages.
+
+Requirements:
+
+* Preserve their existing security behaviour.  
+* Avoid conflicting redirect decisions.  
+* Avoid unnecessary duplicated authentication requests.  
+* Do not remove existing server-side protections solely because middleware now performs redirects.
+
+Consolidate duplicated logic only when safe and justified.
+
+**3\. Password Recovery Exception**
+
+Do not automatically redirect authenticated users away from:
+
+* `/reset-password`  
+* Existing Reset Password success routes  
+* Existing Reset Password expired routes  
+* Existing Reset Password invalid-state routes  
+* `/auth/confirm`
+
+The password recovery process may establish an authenticated Supabase session.
+
+A valid Supabase session alone must not authorize password recovery.
+
+Preserve:
+
+* Existing recovery authorization grants  
+* User and session binding  
+* Signed recovery markers  
+* Single-use grant enforcement  
+* Password update authorization  
+* Recovery completion and cleanup behaviour
+
+Do not modify the recovery architecture in this task.
+
+**4\. Email Verification Exception**
+
+Do not automatically redirect authenticated users away from `/verify-email`.
+
+Preserve the approved Priority 8 behaviour:
+
+* A trusted verification success marker may display the success state.  
+* Direct access without trusted verification context displays unavailable.  
+* Invalid or reused links fail safely.  
+* Existing authenticated sessions are preserved.  
+* A normal authenticated session does not prove successful email verification.  
+* The user can navigate to `/dashboard` using the existing success action.
+
+Preserve `/auth/verify-email` and verification cleanup routes.
+
+Do not bypass the trusted verification result page through a generic middleware redirect.
+
+**5\. Google OAuth Exception**
+
+Preserve `/auth/callback` processing.
+
+Do not redirect away from the callback before its existing authorization-code handling completes.
+
+Do not change Google OAuth account creation behaviour or provider configuration.
+
+**6\. Public Pages**
+
+Authenticated and unauthenticated users must both be able to access:
+
+* `/`  
+* `/privacy-policy`  
+* `/terms-of-service`
+
+Do not apply guest-only redirects to public legal pages.
+
+#### **Testing**
+
+Verify:
+
+* Signed-out `/login` renders normally.  
+* Signed-out `/register` renders normally.  
+* Signed-out `/forgot-password` renders normally.  
+* Authenticated `/login` redirects to `/dashboard`.  
+* Authenticated `/register` redirects to `/dashboard`.  
+* Authenticated `/forgot-password` redirects to `/dashboard`.  
+* Authenticated direct `/reset-password` follows the existing recovery authorization gate.  
+* Authenticated direct `/verify-email` follows the existing verification state rules.  
+* Invalid verification input does not replace or destroy an existing session.  
+* Callback and cleanup routes are not intercepted by guest-only redirects.  
+* Both legal pages remain accessible while authenticated.  
+* No redirect loops.  
+* TypeScript and scoped ESLint checks pass.
+
+Reuse previous test evidence where appropriate.
+
+Do not request new recovery or verification emails unless explicitly approved.
+
+#### **Expected Output**
+
+* Guest-only routes redirect authenticated users correctly.  
+* Password recovery and email verification exceptions remain functional.  
+* Existing authenticated sessions are preserved.  
+* Public pages remain accessible.  
+* No conflicting authentication redirects.
+
+Report changed files, redirect rules, test results and limitations.
+
+Do not begin Task 10.4 until Task 10.3 is reviewed and approved.
+
+---
+
+### **Task 10.4 — Verify Session Refresh and Persistence**
+
+**Goal:**
+
+Ensure Supabase SSR refreshes authentication sessions when necessary and preserves the intended session persistence behaviour.
+
+#### **Requirements**
+
+**1\. Existing Refresh Mechanism**
+
+Inspect the session validation and refresh infrastructure established in Task 10.1.
+
+Requirements:
+
+* Confirm the supported Supabase SSR refresh mechanism is invoked through the existing middleware/session helper.  
+* Reuse the existing session helper where possible.  
+* Do not introduce a duplicate refresh system.  
+* Do not force token refresh on every request.  
+* Do not implement a custom refresh-token rotation mechanism.
+
+**2\. Automatic Session Refresh**
+
+When an access token expires or requires refresh:
+
+* Allow Supabase to refresh the session using its supported mechanism.  
+* Preserve authentication when a valid refresh token exists.  
+* Propagate refreshed cookies to the request and response as required.  
+* Ensure downstream server components receive the appropriate authentication state.  
+* Ensure subsequent browser requests use the updated session.
+
+Do not expose refreshed tokens to application logs or user-facing output.
+
+**3\. Unrecoverable Session Handling**
+
+If the session cannot be restored because authentication is no longer valid:
+
+* Reject protected access.  
+* Redirect protected-page requests to `/login`.  
+* Handle stale or invalid authentication cookies safely.  
+* Use supported Supabase cookie handling.  
+* Avoid redirect loops.
+
+Do not treat every temporary network failure as proof that a refresh token is invalid.
+
+Do not unnecessarily clear a potentially valid session during temporary service failures.
+
+**4\. Remember Me Compatibility**
+
+Preserve the existing Remember Me functionality.
+
+Inspect and verify:
+
+* Remember Me enabled persistence behaviour.  
+* Remember Me disabled browser-session behaviour.  
+* Cookie expiry and persistence options.  
+* Preference handling during session refresh.  
+* Behaviour after page refresh and navigation.  
+* Behaviour after closing and reopening the browser, where testable.
+
+Do not change the selected persistence policy without approval.
+
+Do not claim browser-session cookies always disappear after closing a browser. Browser session restoration may affect that behaviour.
+
+Document any browser-specific limitations.
+
+**5\. Concurrent Requests**
+
+Inspect the handling of simultaneous authenticated requests.
+
+Requirements:
+
+* Avoid unnecessary duplicate refresh operations introduced by application code.  
+* Preserve supported Supabase refresh-token rotation behaviour.  
+* Avoid overwriting newer cookies with stale authentication responses where reasonably preventable.  
+* Do not introduce custom synchronization infrastructure without an identified requirement.
+
+Document remaining concurrency limitations.
+
+**6\. Session Expiry Terminology**
+
+Distinguish:
+
+* Access-token expiry  
+* Refresh-token validity  
+* Browser-cookie expiry  
+* Application session persistence  
+* Provider-side session revocation
+
+An expired access token does not automatically mean the user must sign in again.
+
+Redirect to Login when the session cannot be validly restored.
+
+#### **Testing**
+
+Verify:
+
+* Valid authenticated sessions survive page refresh.  
+* Sessions survive navigation between existing protected routes.  
+* Remember Me preference remains unchanged.  
+* Middleware and SSR client support refresh cookie propagation.  
+* Valid refresh behaviour is confirmed through controlled runtime testing where feasible.  
+* Invalid or unrecoverable authentication cannot access protected routes.  
+* Temporary authentication failures do not expose protected content.  
+* No raw authentication tokens appear in logs.  
+* TypeScript and scoped ESLint checks pass.
+
+Do not change Supabase JWT expiry settings merely to accelerate testing.
+
+Do not forge JWTs or expose real authentication tokens.
+
+Do not invalidate shared development sessions without approval.
+
+If actual token refresh or expiry cannot be reproduced within the available testing time, report it as NOT TESTED or DEFERRED rather than claiming a runtime PASS.
+
+#### **Expected Output**
+
+* Reliable Supabase SSR session refresh infrastructure.  
+* Correct authentication cookie propagation.  
+* Preserved Remember Me functionality.  
+* Safe handling of unrecoverable sessions.  
+* Documented runtime evidence and refresh limitations.
+
+Report changed files, or explicitly report if no implementation changes were required.
+
+Do not begin Task 10.5 until Task 10.4 is reviewed and approved.
+
+---
+
+### **Task 10.5 — Implement Secure Logout**
+
+**Goal:**
+
+Allow authenticated users to securely sign out of Opero and prevent subsequent unauthorized access to protected routes.
+
+#### **Requirements**
+
+**1\. Logout Server Action**
+
+Create or update:
+
+`/actions/auth/sign-out.ts`
+
+Follow the existing project architecture and server-action conventions.
+
+Requirements:
+
+* Use `"use server"`.  
+* Use the existing server-side Supabase client.  
+* Call the supported `supabase.auth.signOut()` method.  
+* Use current-session/local sign-out scope unless a different logout policy is explicitly approved.  
+* Do not use a service-role client.  
+* Do not require passwords or authentication tokens as client-provided arguments.
+
+Use a consistent action result or redirect contract.
+
+**2\. Session and Cookie Cleanup**
+
+On successful logout:
+
+* Clear the current browser's Supabase authentication state using supported SSR cookie handling.  
+* Ensure applicable chunked authentication cookies are removed.  
+* Clear authentication-specific Remember Me preferences where appropriate.  
+* Preserve unrelated preferences, including the selected light or dark theme.  
+* Ensure stale authentication markers cannot authorize future sensitive operations.
+
+Inspect existing recovery and verification marker cleanup requirements.
+
+Clear applicable authentication-specific markers using existing safe helpers where appropriate.
+
+Do not manually delete every application cookie.
+
+Do not introduce unnecessary database operations.
+
+**3\. Logout Scope**
+
+Normal Logout should sign out the current session.
+
+Do not automatically sign the user out of every device unless that behaviour is explicitly approved.
+
+Document the distinction between:
+
+* Current-session logout  
+* Global logout  
+* Refresh-token revocation  
+* Remaining validity of already-issued access tokens
+
+Do not claim logout instantly revokes every previously issued JWT.
+
+**4\. Dashboard Logout Integration**
+
+Connect the existing Logout button on the Dashboard placeholder to the server action.
+
+Requirements:
+
+* Preserve the existing Dashboard design.  
+* Show a loading state where appropriate.  
+* Prevent duplicate submissions.  
+* Redirect to `/login` after successful logout.  
+* Handle logout failures safely.  
+* Do not display a false success state.
+
+Do not redesign the Dashboard or implement a new Settings page.
+
+**5\. Error Handling**
+
+Handle:
+
+* Missing or already-invalid session  
+* Repeated logout requests  
+* Temporary network failures  
+* Supabase sign-out errors  
+* Unexpected server failures
+
+For a temporary failure, do not claim that the remote session has been revoked unless confirmed.
+
+Provide a safe user-facing message and retry option where necessary.
+
+Do not expose raw Supabase errors.
+
+**6\. Post-Logout Route Protection**
+
+After successful logout:
+
+* `/dashboard` must require authentication.  
+* Other protected routes must require authentication.  
+* `/login` must render normally.  
+* Refreshing a previously protected page must not restore access.  
+* Browser Back navigation must not permit new protected data access or actions.
+
+Inspect stale browser history or cached UI behaviour.
+
+Distinguish previously rendered browser content from newly authorized server access.
+
+Prevent stale protected content from remaining usable where reasonably possible.
+
+#### **Testing**
+
+Verify:
+
+* Existing authenticated user can click Logout.  
+* Logout enters the expected loading state.  
+* Duplicate logout requests are prevented or handled safely.  
+* Successful logout redirects to `/login`.  
+* Supabase authentication cookies are cleared.  
+* Authentication tokens are not left in localStorage or sessionStorage.  
+* Theme preference remains unchanged.  
+* Direct `/dashboard` access redirects to `/login`.  
+* Other protected routes reject access.  
+* Refreshing or revisiting protected pages does not restore authentication.  
+* Browser Back does not allow protected operations.  
+* Repeated logout is handled safely.  
+* User can sign in again successfully.  
+* Logout error handling is verified where feasible.  
+* TypeScript and scoped ESLint checks pass.
+
+Use an existing verified account.
+
+Do not create a new account or request authentication emails.
+
+#### **Expected Output**
+
+* Secure logout server action.  
+* Functional Dashboard Logout button.  
+* Current-session authentication cleanup.  
+* Redirect to Login after successful logout.  
+* Protected routes reject access after logout.  
+* Existing non-authentication preferences remain intact.
+
+Report changed files, logout scope, test results and limitations.
+
+Do not begin Task 10.6 until Task 10.5 is reviewed and approved.
+
+---
+
+### **Task 10.6 — Audit Cookie, JWT and Session Security**
+
+**Goal:**
+
+Inspect the existing Supabase SSR authentication storage and verify that Opero follows security practices appropriate to its architecture.
+
+Identify genuine security weaknesses without introducing incompatible cookie settings or unnecessary authentication redesign.
+
+#### **Requirements**
+
+**1\. Authentication Cookie Inventory**
+
+Inspect authentication cookies after signing in with an existing test account.
+
+Document:
+
+* Cookie purpose  
+* Authentication versus preference cookies  
+* Domain  
+* Path  
+* Expiry or session persistence  
+* HttpOnly flag  
+* Secure flag  
+* SameSite configuration  
+* Chunked-cookie handling
+
+Never include raw cookie values in the report.
+
+**2\. HttpOnly Compatibility Investigation**
+
+Review the existing Supabase SSR browser-client architecture.
+
+Determine:
+
+* Whether authentication cookies are accessible to browser JavaScript.  
+* Whether the installed Supabase SSR browser client requires access to those cookies.  
+* Whether forcing HttpOnly would break browser authentication or token refresh.  
+* Which application-owned security cookies can safely remain HttpOnly.
+
+Do not automatically force HttpOnly onto Supabase authentication cookies.
+
+If standard Supabase SSR behaviour requires JavaScript-accessible authentication cookies:
+
+* Document the architecture limitation.  
+* Document the associated XSS risk.  
+* Confirm that application-owned sensitive authorization markers remain protected appropriately.  
+* Recommend compatible mitigation measures.  
+* Do not claim that all authentication cookies are HttpOnly.
+
+A migration to a server-only authentication architecture requires separate approval.
+
+**3\. Application-Owned Security Cookies**
+
+Inspect existing application-owned authentication cookies, including:
+
+* Remember Me preference cookie  
+* Password recovery authorization marker  
+* Password recovery completion marker  
+* Password recovery expiry marker  
+* Signup verification marker  
+* Email verification success marker
+
+Verify applicable security properties:
+
+* HttpOnly where appropriate  
+* Secure in HTTPS production  
+* Appropriate SameSite configuration  
+* Appropriate cookie path  
+* Appropriate expiry  
+* Signature verification  
+* Purpose separation  
+* User and session binding where required  
+* Safe invalid-marker cleanup
+
+Do not weaken existing marker protections.
+
+Do not generate or expose signing secrets during testing.
+
+**4\. Browser Storage Audit**
+
+Inspect:
+
+* localStorage  
+* sessionStorage  
+* Relevant application-managed browser storage
+
+Confirm that Opero does not separately store:
+
+* Raw access tokens  
+* Raw refresh tokens  
+* Passwords  
+* Recovery authorization secrets  
+* Supabase service-role keys
+
+Theme preferences and other non-sensitive application settings are permitted.
+
+Do not remove unrelated browser storage.
+
+**5\. Production Cookie Security**
+
+Inspect production cookie configuration.
+
+Requirements:
+
+* Authentication cookies must use appropriate Secure handling for HTTPS deployment.  
+* Cookie domain and path must not be unnecessarily broad.  
+* SameSite configuration must be compatible with legitimate OAuth and email callback flows.  
+* Do not introduce cookie flags that break authentication redirects.
+
+Distinguish localhost HTTP behaviour from deployed HTTPS behaviour.
+
+If an approved Vercel deployment is available, verify production flags using an existing test account.
+
+Do not deploy, change environment variables or modify production settings without approval.
+
+If production runtime testing is unavailable, report the result as CODE REVIEW, NOT TESTED or DEFERRED as appropriate.
+
+**6\. JWT Validation and Exposure Audit**
+
+Inspect authentication validation throughout the application.
+
+Verify:
+
+* Protected access does not trust an unverified JWT.  
+* JWT payload decoding is not treated as authentication verification.  
+* User identity is obtained from trusted Supabase validation.  
+* Session identifiers used by existing recovery and verification markers are derived from appropriately validated authentication context.  
+* Raw JWTs are not unnecessarily passed to UI components.  
+* Raw tokens are not exposed in URLs, error messages or logs.  
+* No custom insecure JWT validation mechanism exists.
+
+Do not paste or print real JWTs in reports.
+
+**7\. Secret and Client Boundary Audit**
+
+Inspect relevant authentication code and configuration.
+
+Verify:
+
+* Supabase service-role client remains server-only.  
+* `SUPABASE_SERVICE_ROLE_KEY` is not exposed through public environment variables.  
+* Existing signing secrets remain server-only.  
+* No secret is embedded in browser bundles through application imports.  
+* `.env.local` is excluded from version control.  
+* Public Supabase keys are distinguished from privileged secret keys.
+
+Do not print environment variable values.
+
+If evidence of secret exposure is found, stop and report it immediately without reproducing the secret.
+
+**8\. Server-Side Authorization and RLS Review**
+
+Inspect existing authentication-related authorization boundaries.
+
+Verify:
+
+* Middleware is not the sole authorization mechanism.  
+* Sensitive server actions validate authentication and required authorization context.  
+* Existing recovery grant operations remain appropriately restricted.  
+* Existing profile RLS protections remain in place.  
+* No new broad database access permissions were introduced.
+
+Review previously documented concerns about profile table privileges and recovery grant permissions.
+
+Use existing migration files and available previous evidence.
+
+If live database permission inspection is necessary, request approval before executing read-only SQL.
+
+Do not execute database modifications in this task without approval.
+
+**9\. XSS, CSRF and Redirect Security Review**
+
+Perform a focused authentication security review.
+
+Inspect:
+
+* Unsafe rendering of user-controlled HTML  
+* Authentication token exposure through client-side code  
+* State-changing authentication actions  
+* Applicable Origin and CSRF protections  
+* Cookie SameSite behaviour  
+* OAuth callback validation  
+* Open redirect risks  
+* Sensitive callback URL cleanup  
+* Applicable cache and referrer protections
+
+Do not introduce a broad Content Security Policy or unrelated security middleware without compatibility review.
+
+Document actual findings and practical mitigation recommendations.
+
+**10\. Existing Lint Baseline**
+
+Review the existing authentication-form lint errors:
+
+* `login-form.tsx` — `react-hooks/set-state-in-effect`  
+* `register-form.tsx` — `react-hooks/set-state-in-effect`
+
+Identify their causes and potential effect on authentication UI behaviour.
+
+Do not suppress lint rules or disable checks.
+
+Report the smallest safe correction if a fix is appropriate.
+
+Obtain approval before modifying unrelated authentication-form behaviour.
+
+#### **Testing and Audit Report**
+
+Classify each security check using:
+
+* PASS  
+* FAIL  
+* NOT TESTED  
+* NOT APPLICABLE  
+* DEFERRED  
+* BLOCKED
+
+Identify evidence type:
+
+* MANUAL  
+* AUTOMATED  
+* CODE REVIEW  
+* PREVIOUS EVIDENCE
+
+For each finding, report:
+
+* Affected component  
+* Observed behaviour  
+* Security impact  
+* Severity  
+* Recommended action  
+* Whether implementation changes are required
+
+Separate confirmed vulnerabilities from architecture limitations and unverified concerns.
+
+Do not mark a security requirement as passed solely because no vulnerability was observed.
+
+#### **Expected Output**
+
+* Authentication cookie inventory without secret values.  
+* HttpOnly compatibility assessment.  
+* Browser storage security assessment.  
+* Production cookie security assessment.  
+* JWT and server-side validation review.  
+* Secret exposure review.  
+* Existing authorization and RLS concerns documented.  
+* Confirmed security findings and recommended actions.  
+* No unnecessary authentication architecture changes.
+
+If a critical security defect is discovered, stop and report it before proceeding.
+
+Do not begin Task 10.7 until Task 10.6 is reviewed and approved.
+
+---
+
+### **Task 10.7 — Essential Session and Security Testing**
+
+**Goal:**
+
+Verify the completed Priority 10 implementation through focused authentication, route protection, session refresh, logout and security regression testing.
+
+Reuse applicable previous evidence and avoid unnecessary repeated testing.
+
+Full authentication regression remains part of Priority 11\.
+
+#### **Testing Rules**
+
+* Use existing verified test accounts where possible.  
+* Use an isolated browser profile when testing unauthenticated access.  
+* Do not expose account passwords or authentication tokens.  
+* Do not create new accounts unnecessarily.  
+* Do not request verification or recovery emails without approval.  
+* Do not change Supabase settings to accelerate testing.  
+* Do not execute SQL without approval.  
+* Do not modify application code during testing without reporting the defect and receiving approval.  
+* Do not claim unexecuted scenarios passed.  
+* Stop and report critical security defects immediately.
+
+---
+
+#### **Stage A — Core Session and Route Protection**
+
+**Test Group 1 — Unauthenticated Access**
+
+Verify:
+
+* Direct `/dashboard` access redirects to `/login`.  
+* Existing protected routes reject unauthenticated access.  
+* Nested protected routes reject unauthenticated access.  
+* Refreshing a protected URL does not bypass authentication.  
+* No protected-content flash occurs.  
+* Public landing page remains accessible.  
+* Privacy Policy remains accessible.  
+* Terms of Service remains accessible.  
+* Login, Register and Forgot Password remain accessible.  
+* Reset Password and Verify Email retain their existing safe direct-access states.
+
+**Test Group 2 — Authenticated Access**
+
+Using an existing verified account, verify:
+
+* Successful login redirects to `/dashboard`.  
+* Protected routes are accessible.  
+* Refreshing Dashboard preserves authentication.  
+* Navigation between protected routes preserves authentication.  
+* `/login` redirects to `/dashboard`.  
+* `/register` redirects to `/dashboard`.  
+* `/forgot-password` redirects to `/dashboard`.  
+* Public legal pages remain accessible.  
+* Returning from public pages preserves the existing session.
+
+**Test Group 3 — Logout**
+
+Verify:
+
+* Dashboard Logout button works.  
+* Successful logout redirects to `/login`.  
+* Authentication cookies are cleared.  
+* Protected routes reject subsequent access.  
+* Browser refresh does not restore the logged-out session.  
+* Browser Back does not permit protected operations.  
+* Theme preference remains unchanged.  
+* Signing in again works correctly.
+
+---
+
+#### **Stage B — Session Security and Authentication Exceptions**
+
+**Test Group 4 — Session Refresh and Persistence**
+
+Verify:
+
+* Valid sessions survive navigation and refresh.  
+* Remember Me enabled behaviour is preserved.  
+* Remember Me disabled behaviour is preserved.  
+* Supported automatic session refresh works when required.  
+* Updated cookies are propagated correctly.  
+* Unrecoverable sessions cannot access protected routes.  
+* Temporary authentication failures fail safely.
+
+Use controlled runtime evidence where feasible.
+
+Document unexecuted expiry, refresh and concurrency scenarios.
+
+**Test Group 5 — Invalid Authentication State**
+
+Verify safe behaviour for:
+
+* Missing authentication cookies  
+* Malformed authentication cookies  
+* Invalid session state  
+* Expired access token with valid refresh capability  
+* Unrecoverable expired session  
+* Invalid or revoked refresh token, where safely testable
+
+Ensure invalid authentication does not expose protected content.
+
+Do not forge real authentication credentials or modify shared Supabase settings.
+
+**Test Group 6 — Password Recovery Regression**
+
+Verify:
+
+* Direct `/reset-password` without valid recovery authorization remains blocked.  
+* An ordinary authenticated session cannot authorize a recovery password update.  
+* Existing recovery success, expired and invalid-state routes retain their safe behaviour.  
+* `/auth/confirm` is not incorrectly intercepted by middleware.  
+* Existing recovery marker validation remains intact.  
+* Existing single-use grant enforcement is preserved.
+
+Reuse accepted Priority 7 evidence where applicable.
+
+A new live recovery email is not required unless a specific regression needs investigation and approval is provided.
+
+**Test Group 7 — Email Verification Regression**
+
+Verify:
+
+* Direct `/verify-email` without trusted context displays unavailable.  
+* An ordinary authenticated session does not display false verification success.  
+* Invalid and malformed verification inputs fail safely.  
+* Existing authenticated sessions are preserved.  
+* `/auth/verify-email` is not incorrectly intercepted.  
+* Verification cleanup routes remain functional.  
+* Existing verification security headers remain intact.  
+* Existing signup marker and PKCE fingerprint validation remain enforced.
+
+Reuse accepted Priority 8 evidence where applicable.
+
+A new verification email is not required unless a specific regression needs investigation and approval is provided.
+
+**Test Group 8 — Google OAuth Regression**
+
+Verify:
+
+* Existing Google OAuth controls remain available.  
+* `/auth/callback` is not incorrectly intercepted by middleware.  
+* Missing or invalid callback input fails safely.  
+* Existing OAuth redirect configuration is preserved.
+
+Perform a live OAuth sign-in using an existing authorized test account only if available and approved.
+
+Do not create an unintended new Google OAuth account.
+
+---
+
+#### **Stage C — Security Audit and Completion**
+
+**Test Group 9 — Cookie and JWT Security**
+
+Consolidate Task 10.6 evidence for:
+
+* Authentication cookie configuration  
+* HttpOnly compatibility  
+* Secure cookie configuration  
+* SameSite behaviour  
+* Authentication marker protection  
+* Browser storage  
+* JWT validation  
+* Secret exposure  
+* Server-side authorization  
+* Existing RLS concerns
+
+Distinguish local runtime evidence from production runtime evidence.
+
+**Test Group 10 — Previously Deferred Security Tests**
+
+Review deferred findings from Priority 7 and Priority 8, including:
+
+Password recovery:
+
+* Recovery grant user/session mismatch  
+* Concurrent grant consumption  
+* Expired grant enforcement  
+* Completion-marker session binding  
+* Cleanup retry and unrelated-session preservation  
+* Temporary provider or network failures
+
+Email verification:
+
+* Stale PKCE fingerprint rejection  
+* Expired signup-marker handling  
+* Stale-success marker with reused-link fragment  
+* Cross-account valid-code replacement  
+* Cross-browser PKCE failure  
+* Simultaneous authorization-code processing  
+* Real OTP expiry  
+* Temporary provider or network failures
+
+Determine which checks can be completed safely using existing evidence or isolated tests.
+
+Do not silently mark remaining scenarios as passed.
+
+For tests requiring additional accounts, authentication emails, SQL, extended waiting or provider configuration changes, report the required setup and request approval before execution.
+
+Document remaining scenarios for Priority 11 or pre-production security validation.
+
+**Test Group 11 — Code Quality**
+
+Run:
+
+* `npx tsc --noEmit`  
+* Scoped ESLint on Priority 10 files  
+* Full-project `npm run lint`
+
+Distinguish:
+
+* New Priority 10 defects  
+* Existing baseline errors  
+* Previously documented warnings
+
+Do not suppress lint rules or hide failing checks.
+
+Report the actual command results.
+
+**Test Group 12 — Final Completion Report**
+
+Provide a consolidated report containing:
+
+1. Completed Priority 10 tasks.  
+2. Middleware architecture and matcher configuration.  
+3. Protected route inventory.  
+4. Authenticated-user redirect rules.  
+5. Password recovery and verification exceptions.  
+6. Session validation and refresh behaviour.  
+7. Remember Me compatibility.  
+8. Logout implementation and scope.  
+9. Cookie and JWT security findings.  
+10. Server-side authorization and RLS findings.  
+11. Authentication regression results.  
+12. TypeScript and ESLint results.  
+13. Confirmed defects and applied corrections.  
+14. Unresolved findings.  
+15. Deferred tests and limitations.  
+16. Required Priority 11 follow-up.
+
+Use clear PASS, FAIL, NOT TESTED, NOT APPLICABLE, BLOCKED and DEFERRED statuses.
+
+Identify the evidence type for every important result.
+
+#### **Completion Criteria**
+
+Priority 10 may be approved for implementation completion when:
+
+* Existing protected routes reject unauthenticated access.  
+* Valid authenticated sessions can access protected routes.  
+* Guest-only redirects work correctly.  
+* Password recovery and email verification exceptions are preserved.  
+* Session refresh infrastructure is correctly implemented.  
+* Logout clears current-browser authentication and prevents subsequent protected access.  
+* Cookie and JWT security limitations are documented accurately.  
+* No unresolved critical authentication or authorization defect remains.  
+* No new TypeScript or ESLint errors are introduced.  
+* Remaining runtime security tests are explicitly documented and accepted.
+
+Do not claim comprehensive security verification or production readiness solely from completing Priority 10\.
+
+#### **Expected Output**
+
+* Secure and maintainable authentication session infrastructure.  
+* Working protected-route enforcement.  
+* Correct authenticated-user redirects.  
+* Reliable session refresh handling.  
+* Functional secure logout.  
+* Completed authentication security audit.  
+* Essential security regression report.  
+* Clearly documented remaining Priority 11 testing requirements.
+
+Do not mark Task 10.7 or Priority 10 complete until the final report is reviewed and approved.
+
+Do not begin Priority 11\.
+
+---
+
 
 ## Priority 11 — Testing
 

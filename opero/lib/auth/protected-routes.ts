@@ -1,0 +1,43 @@
+/**
+ * Protected Opero application routes.
+ *
+ * Next.js route groups such as `(dashboard)` do not appear in browser URLs.
+ * Match the public pathnames instead of the route-group folder name.
+ *
+ * Current inventory:
+ * - `(dashboard)` group: `/dashboard`
+ * - Application pages currently outside that group: `/projects`, `/tasks`
+ *
+ * Nested paths under these prefixes are protected by the same rule so future
+ * dashboard routes inherit enforcement without matching `/(dashboard)/`.
+ */
+
+export const PROTECTED_ROUTE_PREFIXES = [
+  "/dashboard",
+  "/projects",
+  "/tasks",
+] as const;
+
+export function isProtectedPath(pathname: string): boolean {
+  return PROTECTED_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+/**
+ * Guest-only authentication pages.
+ *
+ * Authenticated users are redirected to `/dashboard`.
+ * Recovery, verification, and callback routes are intentionally excluded.
+ */
+export const GUEST_ONLY_ROUTE_PREFIXES = [
+  "/login",
+  "/register",
+  "/forgot-password",
+] as const;
+
+export function isGuestOnlyPath(pathname: string): boolean {
+  return GUEST_ONLY_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}

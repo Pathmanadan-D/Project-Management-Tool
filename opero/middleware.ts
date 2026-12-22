@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isGuestOnlyPath, isProtectedPath } from "@/lib/auth/protected-routes";
+import { copySessionState, updateSession } from "@/lib/supabase/middleware";
 
 const VERIFY_EMAIL_CALLBACK_PARAMS = [
   "code",
@@ -9,6 +11,12 @@ const VERIFY_EMAIL_CALLBACK_PARAMS = [
   "sb_flow_id",
   "token_hash",
   "type",
+] as const;
+
+const AUTH_PROCESSING_PATHS = [
+  "/auth/callback",
+  "/auth/confirm",
+  "/auth/verify-email",
 ] as const;
 
 function applyVerificationHeaders(response: NextResponse): NextResponse {
@@ -31,27 +39,78 @@ function isVerificationPath(pathname: string): boolean {
   );
 }
 
-export function middleware(request: NextRequest) {
+function isAuthProcessingRequest(request: NextRequest): boolean {
   const { pathname } = request.nextUrl;
 
-  // The email callback lands on /verify-email. Forward processing to the
-  // dedicated handler here so the first response can set no-store headers.
-  // Auth redirects remain scheduled for Priority 10.
-  if (pathname === "/verify-email" && hasVerifyEmailCallbackParams(request)) {
-    const handlerUrl = request.nextUrl.clone();
-    handlerUrl.pathname = "/auth/verify-email";
-    return applyVerificationHeaders(NextResponse.redirect(handlerUrl));
+  if (
+    AUTH_PROCESSING_PATHS.some(
+      (path) => pathname === path || pathname.startsWith(`${path}/`)
+    )
+  ) {
+    return true;
   }
 
-  const response = NextResponse.next();
+  return pathname === "/verify-email" && hasVerifyEmailCallbackParams(request);
+}
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // Skip session refresh on callback processing so getUser() cannot clear
+  // PKCE verifier cookies before the dedicated handlers run.
+  if (isAuthProcessingRequest(request)) {
+    if (pathname === "/verify-email" && hasVerifyEmailCallbackParams(request)) {
+      const handlerUrl = request.nextUrl.clone();
+      handlerUrl.pathname = "/auth/verify-email";
+      return applyVerificationHeaders(NextResponse.redirect(handlerUrl));
+    }
+
+    const response = NextResponse.next();
+
+    if (isVerificationPath(pathname)) {
+      return applyVerificationHeaders(response);
+    }
+
+    return response;
+  }
+
+  const session = await updateSession(request);
+
+  if (isProtectedPath(pathname) && session.status !== "authenticated") {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.search = "";
+    const redirectResponse = copySessionState(
+      session.response,
+      NextResponse.redirect(loginUrl)
+    );
+    redirectResponse.headers.set("Cache-Control", "no-store");
+    return redirectResponse;
+  }
+
+  if (isGuestOnlyPath(pathname) && session.status === "authenticated") {
+    const dashboardUrl = request.nextUrl.clone();
+    dashboardUrl.pathname = "/dashboard";
+    dashboardUrl.search = "";
+    return copySessionState(
+      session.response,
+      NextResponse.redirect(dashboardUrl)
+    );
+  }
 
   if (isVerificationPath(pathname)) {
-    return applyVerificationHeaders(response);
+    return applyVerificationHeaders(session.response);
   }
 
-  return response;
+  if (isProtectedPath(pathname)) {
+    session.response.headers.set("Cache-Control", "no-store");
+  }
+
+  return session.response;
 }
 
 export const config = {
-  matcher: "/:path*",
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+  ],
 };

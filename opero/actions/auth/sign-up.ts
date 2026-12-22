@@ -1,5 +1,6 @@
 "use server";
 
+import { getSafeAuthErrorLog } from "@/lib/auth/safe-auth-error-log";
 import { establishSignupVerificationBinding } from "@/lib/auth/signup-verification";
 import { createClient } from "@/lib/supabase/server";
 
@@ -60,7 +61,7 @@ export async function signUpAction(
     });
 
     if (error) {
-      console.error("signUpAction error:", error);
+      console.error("signUpAction error:", getSafeAuthErrorLog(error));
 
       if (isEmailAlreadyRegistered(error.message, error.code)) {
         return {
@@ -93,7 +94,7 @@ export async function signUpAction(
 
     return { success: true };
   } catch (error) {
-    console.error("signUpAction error:", error);
+    console.error("signUpAction error:", getSafeAuthErrorLog(error));
 
     return {
       success: false,

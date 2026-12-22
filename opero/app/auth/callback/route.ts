@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getSafeAuthErrorLog } from "@/lib/auth/safe-auth-error-log";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request): Promise<NextResponse> {
@@ -19,13 +20,13 @@ export async function GET(request: Request): Promise<NextResponse> {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (error) {
-      console.error("auth callback error:", error);
+      console.error("auth callback error:", getSafeAuthErrorLog(error));
       return NextResponse.redirect(errorRedirectUrl);
     }
 
     return NextResponse.redirect(dashboardUrl);
   } catch (error) {
-    console.error("auth callback error:", error);
+    console.error("auth callback error:", getSafeAuthErrorLog(error));
     return NextResponse.redirect(errorRedirectUrl);
   }
 }

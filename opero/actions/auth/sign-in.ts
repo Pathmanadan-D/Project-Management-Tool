@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { getSafeAuthErrorLog } from "@/lib/auth/safe-auth-error-log";
 import { createClient } from "@/lib/supabase/server";
 import {
   getRememberMePreferenceCookieOptions,
@@ -70,7 +71,7 @@ export async function signInAction(
     });
 
     if (error) {
-      console.error("signInAction error:", error);
+      console.error("signInAction error:", getSafeAuthErrorLog(error));
 
       if (isEmailNotVerified(error.message, error.code)) {
         return {
@@ -102,7 +103,7 @@ export async function signInAction(
 
     return { success: true };
   } catch (error) {
-    console.error("signInAction error:", error);
+    console.error("signInAction error:", getSafeAuthErrorLog(error));
 
     return {
       success: false,

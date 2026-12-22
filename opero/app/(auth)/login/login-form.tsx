@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signInAction } from "@/actions/auth/sign-in";
@@ -24,6 +30,22 @@ interface LoginFormErrors {
 const GENERIC_CLIENT_SIGN_IN_ERROR =
   "Something went wrong. Please try again.";
 const GOOGLE_SIGN_IN_ERROR = "Google sign-in failed. Please try again.";
+const GOOGLE_AUTH_ERROR_STORAGE_KEY = "opero-google-auth-error";
+
+function subscribeToGoogleAuthError(): () => void {
+  return () => {};
+}
+
+function getGoogleAuthErrorSnapshot(): boolean {
+  return (
+    new URLSearchParams(window.location.search).get("error") === "google" ||
+    window.sessionStorage.getItem(GOOGLE_AUTH_ERROR_STORAGE_KEY) === "1"
+  );
+}
+
+function getGoogleAuthErrorServerSnapshot(): boolean {
+  return false;
+}
 
 function isValidEmailFormat(email: string): boolean {
   const atIndex = email.indexOf("@");
@@ -83,44 +105,59 @@ export function LoginForm() {
     useState<boolean>(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [googleErrorToast, setGoogleErrorToast] = useState<string | null>(null);
+  const [googleCallbackErrorDismissed, setGoogleCallbackErrorDismissed] =
+    useState<boolean>(false);
+  const [googleCallbackErrorLatched, setGoogleCallbackErrorLatched] =
+    useState<boolean>(false);
   const isSubmittingRef = useRef<boolean>(false);
   const isGoogleAuthInProgressRef = useRef<boolean>(false);
+  const hasGoogleCallbackError = useSyncExternalStore(
+    subscribeToGoogleAuthError,
+    getGoogleAuthErrorSnapshot,
+    getGoogleAuthErrorServerSnapshot
+  );
+
+  if (hasGoogleCallbackError && !googleCallbackErrorLatched) {
+    setGoogleCallbackErrorLatched(true);
+  }
+
+  const visibleGoogleErrorToast =
+    googleErrorToast ??
+    (!googleCallbackErrorDismissed && googleCallbackErrorLatched
+      ? GOOGLE_SIGN_IN_ERROR
+      : null);
 
   useEffect(() => {
-    const hasGoogleError =
-      new URLSearchParams(window.location.search).get("error") === "google" ||
-      window.sessionStorage.getItem("opero-google-auth-error") === "1";
-
-    if (!hasGoogleError) {
+    if (!googleCallbackErrorLatched) {
       return;
     }
 
-    window.sessionStorage.setItem("opero-google-auth-error", "1");
-    setGoogleErrorToast(GOOGLE_SIGN_IN_ERROR);
+    window.sessionStorage.setItem(GOOGLE_AUTH_ERROR_STORAGE_KEY, "1");
 
     const timeoutId = window.setTimeout(() => {
-      window.sessionStorage.removeItem("opero-google-auth-error");
+      window.sessionStorage.removeItem(GOOGLE_AUTH_ERROR_STORAGE_KEY);
       window.history.replaceState(null, "", "/login");
     }, 0);
 
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, []);
+  }, [googleCallbackErrorLatched]);
 
   useEffect(() => {
-    if (!googleErrorToast) {
+    if (!visibleGoogleErrorToast) {
       return;
     }
 
     const timeoutId = window.setTimeout(() => {
       setGoogleErrorToast(null);
+      setGoogleCallbackErrorDismissed(true);
     }, 4000);
 
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [googleErrorToast]);
+  }, [visibleGoogleErrorToast]);
 
   function updateFieldErrors(nextValues: LoginFormValues): void {
     if (!hasAttemptedSubmit) {
@@ -209,12 +246,12 @@ export function LoginForm() {
 
   return (
     <>
-      {googleErrorToast ? (
+      {visibleGoogleErrorToast ? (
         <div
           role="status"
           className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-destructive shadow-sm"
         >
-          {googleErrorToast}
+          {visibleGoogleErrorToast}
         </div>
       ) : null}
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit}>

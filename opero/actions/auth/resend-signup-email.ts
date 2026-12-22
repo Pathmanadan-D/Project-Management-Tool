@@ -1,5 +1,6 @@
 "use server";
 
+import { getSafeAuthErrorLog } from "@/lib/auth/safe-auth-error-log";
 import { establishSignupVerificationBinding } from "@/lib/auth/signup-verification";
 import { createClient } from "@/lib/supabase/server";
 
@@ -39,7 +40,7 @@ export async function resendSignupEmailAction(
     });
 
     if (error) {
-      console.error("resendSignupEmailAction error:", error);
+      console.error("resendSignupEmailAction error:", getSafeAuthErrorLog(error));
       return {
         success: false,
         error: GENERIC_RESEND_ERROR,
@@ -59,7 +60,7 @@ export async function resendSignupEmailAction(
 
     return { success: true };
   } catch (error) {
-    console.error("resendSignupEmailAction error:", error);
+    console.error("resendSignupEmailAction error:", getSafeAuthErrorLog(error));
     return {
       success: false,
       error: GENERIC_RESEND_ERROR,

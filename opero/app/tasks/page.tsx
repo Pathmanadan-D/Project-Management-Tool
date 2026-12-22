@@ -1,4 +1,8 @@
-export default function TasksPage() {
+import { requireAuthenticatedUser } from "@/lib/supabase/auth-helpers";
+
+export default async function TasksPage() {
+    await requireAuthenticatedUser();
+
     return (
       <div className="p-8">
         <h1 className="text-3xl font-bold">Tasks</h1>

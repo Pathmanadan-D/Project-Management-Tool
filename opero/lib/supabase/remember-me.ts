@@ -2,7 +2,7 @@ export const REMEMBER_ME_COOKIE_NAME = "opero-remember-me";
 
 export const REMEMBER_ME_COOKIE_MAX_AGE_SECONDS = 400 * 24 * 60 * 60;
 
-interface CookieWriteOptions {
+export interface CookieWriteOptions {
   path?: string;
   sameSite?: boolean | "lax" | "strict" | "none";
   httpOnly?: boolean;
@@ -54,4 +54,11 @@ export function getRememberMePreferenceCookieOptions(
   }
 
   return cookieOptions;
+}
+
+export function getClearedRememberMePreferenceCookieOptions(): CookieWriteOptions {
+  return {
+    ...getRememberMePreferenceCookieOptions(false),
+    maxAge: 0,
+  };
 }

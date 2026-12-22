@@ -1,5 +1,6 @@
 "use server";
 
+import { getSafeAuthErrorLog } from "@/lib/auth/safe-auth-error-log";
 import { createClient } from "@/lib/supabase/server";
 
 interface ResetPasswordRequestInput {
@@ -49,7 +50,7 @@ export async function resetPasswordRequest(
     });
 
     if (error) {
-      console.error("resetPasswordRequest error:", error);
+      console.error("resetPasswordRequest error:", getSafeAuthErrorLog(error));
       return {
         success: false,
         error: GENERIC_RESET_REQUEST_ERROR,
@@ -58,7 +59,7 @@ export async function resetPasswordRequest(
 
     return { success: true };
   } catch (error) {
-    console.error("resetPasswordRequest error:", error);
+    console.error("resetPasswordRequest error:", getSafeAuthErrorLog(error));
     return {
       success: false,
       error: GENERIC_RESET_REQUEST_ERROR,

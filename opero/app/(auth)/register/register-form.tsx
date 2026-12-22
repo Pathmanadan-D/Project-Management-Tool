@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { Check, Mail, X } from "lucide-react";
 import { resendSignupEmailAction } from "@/actions/auth/resend-signup-email";
@@ -14,6 +20,7 @@ import {
   getPasswordStrength,
   PasswordStrengthBar,
 } from "@/features/auth/components/password-strength-bar";
+import { getSafeAuthErrorLog } from "@/lib/auth/safe-auth-error-log";
 import { createClient } from "@/lib/supabase/client";
 
 interface RegisterFormValues {
@@ -30,6 +37,24 @@ interface RegisterFormErrors {
   password?: string;
   confirmPassword?: string;
   terms?: string;
+}
+
+const GOOGLE_SIGN_IN_ERROR = "Google sign-in failed. Please try again.";
+const GOOGLE_AUTH_ERROR_STORAGE_KEY = "opero-google-auth-error";
+
+function subscribeToGoogleAuthError(): () => void {
+  return () => {};
+}
+
+function getGoogleAuthErrorSnapshot(): boolean {
+  return (
+    new URLSearchParams(window.location.search).get("error") === "google" ||
+    window.sessionStorage.getItem(GOOGLE_AUTH_ERROR_STORAGE_KEY) === "1"
+  );
+}
+
+function getGoogleAuthErrorServerSnapshot(): boolean {
+  return false;
 }
 
 function isValidEmailFormat(email: string): boolean {
@@ -225,46 +250,61 @@ export function RegisterForm() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string>("");
   const [googleErrorToast, setGoogleErrorToast] = useState<string | null>(null);
+  const [googleCallbackErrorDismissed, setGoogleCallbackErrorDismissed] =
+    useState<boolean>(false);
+  const [googleCallbackErrorLatched, setGoogleCallbackErrorLatched] =
+    useState<boolean>(false);
   const isSubmittingRef = useRef<boolean>(false);
   const isGoogleAuthInProgressRef = useRef<boolean>(false);
+  const hasGoogleCallbackError = useSyncExternalStore(
+    subscribeToGoogleAuthError,
+    getGoogleAuthErrorSnapshot,
+    getGoogleAuthErrorServerSnapshot
+  );
   const hasStartedConfirmPassword = confirmPassword.length > 0;
   const doPasswordsMatch = password === confirmPassword;
 
-  useEffect(() => {
-    const hasGoogleError =
-      new URLSearchParams(window.location.search).get("error") === "google" ||
-      window.sessionStorage.getItem("opero-google-auth-error") === "1";
+  if (hasGoogleCallbackError && !googleCallbackErrorLatched) {
+    setGoogleCallbackErrorLatched(true);
+  }
 
-    if (!hasGoogleError) {
+  const visibleGoogleErrorToast =
+    googleErrorToast ??
+    (!googleCallbackErrorDismissed && googleCallbackErrorLatched
+      ? GOOGLE_SIGN_IN_ERROR
+      : null);
+
+  useEffect(() => {
+    if (!googleCallbackErrorLatched) {
       return;
     }
 
-    window.sessionStorage.setItem("opero-google-auth-error", "1");
-    setGoogleErrorToast("Google sign-in failed. Please try again.");
+    window.sessionStorage.setItem(GOOGLE_AUTH_ERROR_STORAGE_KEY, "1");
 
     const timeoutId = window.setTimeout(() => {
-      window.sessionStorage.removeItem("opero-google-auth-error");
+      window.sessionStorage.removeItem(GOOGLE_AUTH_ERROR_STORAGE_KEY);
       window.history.replaceState(null, "", "/register");
     }, 0);
 
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, []);
+  }, [googleCallbackErrorLatched]);
 
   useEffect(() => {
-    if (!googleErrorToast) {
+    if (!visibleGoogleErrorToast) {
       return;
     }
 
     const timeoutId = window.setTimeout(() => {
       setGoogleErrorToast(null);
+      setGoogleCallbackErrorDismissed(true);
     }, 4000);
 
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [googleErrorToast]);
+  }, [visibleGoogleErrorToast]);
 
   function getCurrentValues(): RegisterFormValues {
     return {
@@ -358,13 +398,13 @@ export function RegisterForm() {
       });
 
       if (error) {
-        console.error("handleGoogleSignUp error:", error);
+        console.error("handleGoogleSignUp error:", getSafeAuthErrorLog(error));
         setGoogleErrorToast("Google sign-in failed. Please try again.");
         isGoogleAuthInProgressRef.current = false;
         setIsGoogleAuthInProgress(false);
       }
     } catch (error) {
-      console.error("handleGoogleSignUp error:", error);
+      console.error("handleGoogleSignUp error:", getSafeAuthErrorLog(error));
       setGoogleErrorToast("Google sign-in failed. Please try again.");
       isGoogleAuthInProgressRef.current = false;
       setIsGoogleAuthInProgress(false);
@@ -382,12 +422,12 @@ export function RegisterForm() {
 
   return (
     <>
-    {googleErrorToast ? (
+    {visibleGoogleErrorToast ? (
       <div
         role="status"
         className="fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium text-destructive shadow-sm"
       >
-        {googleErrorToast}
+        {visibleGoogleErrorToast}
       </div>
     ) : null}
     <form

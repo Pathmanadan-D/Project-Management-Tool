@@ -1,5 +1,5 @@
-import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { LogoutButton } from "@/app/(dashboard)/dashboard/logout-button";
 
 export default function DashboardPage() {
   return (
@@ -10,9 +10,7 @@ export default function DashboardPage() {
         </h1>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Button type="button" variant="outline">
-            Logout
-          </Button>
+          <LogoutButton />
         </div>
       </div>
     </div>

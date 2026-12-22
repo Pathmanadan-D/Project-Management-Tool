@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { AuthError } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
 import {
   clearEmailVerificationSuccess,
   clearEmailVerificationSystemError,
@@ -12,7 +13,10 @@ import {
   clearSignupVerificationBinding,
   verifySignupPkceBinding,
 } from "@/lib/auth/signup-verification";
-import { validatePkceFlowId } from "@/lib/auth/pkce-verifier";
+import {
+  getSupabaseAuthStorageKey,
+  validatePkceFlowId,
+} from "@/lib/auth/pkce-verifier";
 import { createClient } from "@/lib/supabase/server";
 
 export type EmailVerificationProcessResult =
@@ -33,6 +37,70 @@ export interface EmailVerificationRequestParams {
   flowIds: string[];
   tokenHashes: string[];
   types: string[];
+}
+
+type PkceCookieSnapshot = {
+  name: string;
+  value: string;
+};
+
+function isPkceStorageCookieName(cookieName: string, storageKey: string): boolean {
+  const legacyKey = `${storageKey}-code-verifier`;
+  const flowIndexKey = `${storageKey}-flows-code-verifier`;
+
+  if (
+    cookieName === legacyKey ||
+    cookieName.startsWith(`${legacyKey}.`) ||
+    cookieName === flowIndexKey ||
+    cookieName.startsWith(`${flowIndexKey}.`)
+  ) {
+    return true;
+  }
+
+  return (
+    cookieName.startsWith(`${storageKey}-flow-`) &&
+    cookieName.includes("-code-verifier")
+  );
+}
+
+async function snapshotPkceCookies(): Promise<PkceCookieSnapshot[]> {
+  const storageKey = getSupabaseAuthStorageKey();
+
+  if (!storageKey) {
+    return [];
+  }
+
+  const cookieStore = await cookies();
+
+  return cookieStore
+    .getAll()
+    .filter((cookie) => isPkceStorageCookieName(cookie.name, storageKey))
+    .map((cookie) => ({
+      name: cookie.name,
+      value: cookie.value,
+    }));
+}
+
+async function restorePkceCookies(
+  snapshot: readonly PkceCookieSnapshot[]
+): Promise<void> {
+  if (snapshot.length === 0) {
+    return;
+  }
+
+  const cookieStore = await cookies();
+
+  snapshot.forEach((cookie) => {
+    if (cookieStore.get(cookie.name)?.value === cookie.value) {
+      return;
+    }
+
+    cookieStore.set(cookie.name, cookie.value, {
+      path: "/",
+      sameSite: "lax",
+      httpOnly: false,
+    });
+  });
 }
 
 function isExpectedAuthAbsence(error: AuthError): boolean {
@@ -176,12 +244,20 @@ export async function completeEmailVerification(
     return failClosed("unavailable");
   }
 
+  let pkceCookies: PkceCookieSnapshot[] = [];
+
   try {
+    pkceCookies = await snapshotPkceCookies();
     const supabase = await createClient();
     const {
       data: { user },
       error: userError,
     } = await supabase.auth.getUser();
+
+    // getUser() can call auth-js `_removeSession()` for a structurally invalid
+    // local session or Auth `session_not_found`. That teardown also deletes
+    // PKCE verifier cookies. Restore them before binding and code exchange.
+    await restorePkceCookies(pkceCookies);
 
     if (userError && !isExpectedAuthAbsence(userError)) {
       console.error("completeEmailVerification session check error:", {
@@ -259,6 +335,7 @@ export async function completeEmailVerification(
 
     return "success";
   } catch (error) {
+    await restorePkceCookies(pkceCookies);
     console.error("completeEmailVerification unexpected error:", {
       name: error instanceof Error ? error.name : "unknown",
     });

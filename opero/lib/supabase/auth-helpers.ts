@@ -1,19 +1,11 @@
-import type { AuthError, Session, User } from "@supabase/supabase-js";
+import { redirect } from "next/navigation";
+import type { Session, User } from "@supabase/supabase-js";
+import { getSafeAuthErrorLog } from "@/lib/auth/safe-auth-error-log";
+import { classifySessionError } from "@/lib/supabase/session-error-classification";
 import { createClient } from "@/lib/supabase/server";
 
-function isExpectedAuthAbsence(error: AuthError): boolean {
-  const message = error.message.toLowerCase();
-  const code = error.code?.toLowerCase();
-
-  return (
-    error.name === "AuthSessionMissingError" ||
-    code === "user_not_found" ||
-    code === "session_not_found" ||
-    code === "refresh_token_not_found" ||
-    message.includes("session missing") ||
-    message.includes("not authenticated") ||
-    message.includes("user from sub claim in jwt does not exist")
-  );
+function shouldLogSessionError(error: unknown): boolean {
+  return classifySessionError(error) === "unavailable";
 }
 
 export async function getSession(): Promise<Session | null> {
@@ -21,8 +13,8 @@ export async function getSession(): Promise<Session | null> {
   const { data, error } = await supabase.auth.getSession();
 
   if (error) {
-    if (!isExpectedAuthAbsence(error)) {
-      console.error("getSession error:", error);
+    if (shouldLogSessionError(error)) {
+      console.error("getSession error:", getSafeAuthErrorLog(error));
     }
 
     return null;
@@ -36,12 +28,26 @@ export async function getUser(): Promise<User | null> {
   const { data, error } = await supabase.auth.getUser();
 
   if (error) {
-    if (!isExpectedAuthAbsence(error)) {
-      console.error("getUser error:", error);
+    if (shouldLogSessionError(error)) {
+      console.error("getUser error:", getSafeAuthErrorLog(error));
     }
 
     return null;
   }
 
   return data.user;
+}
+
+/**
+ * Server-side guard for protected application pages and future data access.
+ * Uses trusted getUser() validation and fails closed to /login.
+ */
+export async function requireAuthenticatedUser(): Promise<User> {
+  const user = await getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  return user;
 }
