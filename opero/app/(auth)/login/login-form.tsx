@@ -255,6 +255,15 @@ export function LoginForm() {
         </div>
       ) : null}
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit}>
+        <div className="flex flex-col gap-2 text-center">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
+            Welcome back!
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Sign in to your Opero account.
+          </p>
+        </div>
+
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="email">Email Address</Label>
           <Input

@@ -435,6 +435,15 @@ export function RegisterForm() {
       noValidate
       onSubmit={handleSubmit}
     >
+      <div className="flex flex-col gap-2 text-center">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          Create your account
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Get started with Opero today.
+        </p>
+      </div>
+
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="full-name">Full Name</Label>
         <Input
