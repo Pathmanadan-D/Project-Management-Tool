@@ -2,6 +2,15 @@
 
 Sprint 1 database changes were originally applied in the Supabase SQL Editor (Tasks 2.4–2.9). This folder stores follow-up SQL for manual review and execution.
 
+Apply files in this order:
+
+1. `20260315_add_profiles_auth_provider.sql` (Task 6.6)
+2. `20260317_add_password_recovery_grants.sql` (Task 7.4 prep)
+3. `20260318_add_inspect_password_recovery_grant.sql` (Task 7.4E follow-up)
+4. `20261221_restrict_profiles_privileges.sql` (Task 10.6 Stage A)
+
+Do not apply these scripts from the Next.js app or with the service-role key from client code.
+
 ## `auth_provider` semantics (Task 6.6)
 
 `public.profiles.auth_provider` is a **provider snapshot** taken from Supabase Auth `raw_app_meta_data.provider` when the profile is created, or when this migration backfills an existing row.
@@ -23,9 +32,9 @@ Do **not** treat `NULL` as `email`. There is no `DEFAULT 'email'` on the column.
 
 ## Write protection model
 
-With live table-level `INSERT`/`UPDATE` grants on `anon` and `authenticated`, column-level `REVOKE` is not used.
+Task 6.6 left table-level `INSERT`/`UPDATE` grants in place for `anon` and `authenticated`. Under that earlier grant model, column-level `REVOKE` was not used.
 
-Protection is enforced by trigger `protect_profiles_auth_provider`, which inspects `current_user`:
+`auth_provider` protection is enforced by trigger `protect_profiles_auth_provider`, which inspects `current_user`:
 
 - `anon` / `authenticated` (PostgREST end-user roles): cannot set `auth_provider` on INSERT; cannot change it on UPDATE
 - Trusted DB execution roles (e.g. `postgres` owning `SECURITY DEFINER` `handle_new_user`, SQL Editor): may write `auth_provider`
@@ -33,6 +42,8 @@ Protection is enforced by trigger `protect_profiles_auth_provider`, which inspec
 Existing RLS policies remain unchanged:
 
 - SELECT / INSERT / UPDATE own profile when `auth.uid() = id`
+
+Task 10.6 Stage A later tightened client-role `profiles` privileges. See **Restrict profiles privileges (Task 10.6 Stage A)** below. The Task 6.6 trigger remains in place as an additional `auth_provider` barrier.
 
 ## Manual execution (Task 6.6)
 
@@ -53,15 +64,17 @@ Existing RLS policies remain unchanged:
 
 Do not apply this migration from the Next.js app or with the service-role key from client code.
 
-## Reported separately: excessive table privileges (not changed by this migration)
+## Historical note: excessive table privileges before Task 10.6
 
-Verified live grants for both `anon` and `authenticated` on `public.profiles` currently include table-level:
+When Task 6.6 was documented, verified live grants for both `anon` and `authenticated` on `public.profiles` included table-level:
 
 `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `REFERENCES`, `TRIGGER`, `TRUNCATE`
 
-RLS still restricts row access for SELECT/INSERT/UPDATE to `auth.uid() = id`, but these table grants are broader than Sprint 1 needs (especially `DELETE`, `TRUNCATE`, `TRIGGER`, `REFERENCES`).
+RLS still restricted row access for SELECT/INSERT/UPDATE to `auth.uid() = id`, but those table grants were broader than Sprint 1 needed (especially `DELETE`, `TRUNCATE`, `TRIGGER`, `REFERENCES`). `MAINTAIN` was later confirmed as well.
 
-This migration **does not** revoke or alter those grants. Tightening them requires explicit approval.
+`20260315_add_profiles_auth_provider.sql` **does not** revoke or alter those grants. The later Task 10.6 Stage A migration tightens them. See **Restrict profiles privileges (Task 10.6 Stage A)** below.
+
+The current live database was **not** re-checked while adding this repository copy. The privilege description after Task 10.6 is based on the previously recorded manual apply and verification, not on a new live inspection.
 
 ## Password recovery grants (Task 7.4 prep)
 
@@ -286,3 +299,71 @@ commit;
 ```
 
 Safe while app code does not call the RPC. After page-gate integration, remove that usage first.
+
+## Restrict profiles privileges (Task 10.6 Stage A)
+
+File: `20261221_restrict_profiles_privileges.sql`
+
+Applies least-privilege grants on `public.profiles` for `PUBLIC`, `anon`, and `authenticated`.
+
+Purpose:
+
+- Revoke unnecessary table and column privileges from `PUBLIC`, `anon`, and `authenticated`, including `TRUNCATE` and `MAINTAIN`
+- Deny all direct `profiles` access to `anon`
+- Keep `authenticated` `SELECT`, still limited by the existing own-profile RLS policy
+- Restrict `authenticated` `UPDATE` to `full_name` and `avatar_url` only
+- Revoke `authenticated` `INSERT` because profile creation is trigger-based through `public.handle_new_user()`
+- Prevent direct `authenticated` changes to `role`, `auth_provider`, `id`, `created_at`, and `updated_at`
+
+This migration does **not** change:
+
+- RLS policies
+- `protect_profiles_auth_provider`, `update_profiles_updated_at`, or `on_auth_user_created`
+- `public.handle_new_user()`
+- recovery grant tables or RPCs
+- `service_role` `profiles` privileges
+- schema-wide default privileges
+
+### Resulting profile privileges
+
+These are the intended grants from the approved SQL, matching the previously recorded post-migration verification. They are **not** a current live-database confirmation.
+
+| Role | Table privileges | Column privileges |
+|------|------------------|-------------------|
+| `anon` | None | None |
+| `authenticated` | `SELECT` only | `SELECT` on all columns of own rows, subject to RLS; `UPDATE` only on `full_name` and `avatar_url` |
+| `PUBLIC` | None | None |
+| `service_role` | Unchanged by this migration | Unchanged by this migration |
+
+`authenticated` cannot `INSERT`, `DELETE`, `TRUNCATE`, `TRIGGER`, `REFERENCES`, or `MAINTAIN`. Direct updates to `id`, `role`, `auth_provider`, `created_at`, and `updated_at` fail with insufficient privilege. The existing `updated_at` trigger can still maintain `updated_at` during an allowed `full_name` / `avatar_url` update.
+
+Signup still creates profile rows because `handle_new_user()` inserts as the `SECURITY DEFINER` function owner, not as `anon` or `authenticated`.
+
+### Historical application and verification
+
+This SQL was applied manually in the Supabase SQL Editor during Task 10.6 Stage A. The repository file was missing afterwards and has now been restored from the previously approved SQL.
+
+Recorded historical results from that apply:
+
+- Manual apply: successful
+- All eight post-migration SQL verification groups: passed
+- The recorded confirmation named these checks: table ACL and effective table privileges; explicit and effective column privileges; RLS enabled and all three policy expressions unchanged; all three triggers enabled with unchanged definitions; recovery table privileges denied as expected; recovery RPC permissions matched expectations
+- Recorded post-migration regression also passed for existing authentication, existing profile integrity, own-profile isolation, permitted `full_name` / `avatar_url` updates, denied sensitive-column updates, and denied authenticated `INSERT` / `DELETE` plus anonymous `SELECT`
+
+Those results are **historical verification** from the original manual apply. They are not current live database verification. This repository update did not connect to Supabase or re-run SQL.
+
+Remaining recorded limitations from that pass: new signup / automatic profile-creation runtime verification deferred; database role simulation is not end-to-end API authorization testing; existing `service_role` `profiles` privileges intentionally retained; schema-wide default privilege review deferred; no destructive `TRUNCATE` test performed.
+
+### Manual execution
+
+Apply only if a target database has not already received this grant change.
+
+1. Review `20261221_restrict_profiles_privileges.sql`.
+2. Confirm Tasks 6.6, 7.4 prep, and 7.4E follow-up are already applied, in the order listed at the top of this README.
+3. Open Opero in the Supabase Dashboard → **SQL Editor** → **New query**.
+4. Paste the full script (`begin` … `commit`) and run it.
+5. Re-run read-only privilege, RLS, trigger, and recovery-permission checks before treating the grant change as verified on that database.
+
+Do not apply from the Next.js app or expose `SUPABASE_SERVICE_ROLE_KEY` to the browser.
+
+Because this project already recorded a successful manual apply, do not re-run the script against that same database unless a later live inspection shows the grants are missing.
