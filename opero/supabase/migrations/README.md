@@ -9,6 +9,15 @@ Apply files in this order:
 3. `20260318_add_inspect_password_recovery_grant.sql` (Task 7.4E follow-up)
 4. `20261221_restrict_profiles_privileges.sql` (Task 10.6 Stage A)
 
+Sprint 2 Priority 1 files below were applied manually in the Supabase SQL Editor, in this order.
+
+5. `20261227_extend_profiles_sprint2.sql` (Task 1.3)
+6. `20261227_create_workspace_foundation_tables.sql` (Tasks 1.4–1.8; Task 1.9 verifies afterwards)
+7. `20261227_create_workspace_auth_helpers.sql` (Task 1.10)
+8. `20261227_secure_workspace_rls.sql` (Tasks 1.11–1.13)
+9. `20261227_secure_profile_directory_access.sql` (Task 1.14)
+10. `20261227_create_private_storage.sql` (Task 1.15)
+
 Do not apply these scripts from the Next.js app or with the service-role key from client code.
 
 ## `auth_provider` semantics (Task 6.6)
@@ -367,3 +376,112 @@ Apply only if a target database has not already received this grant change.
 Do not apply from the Next.js app or expose `SUPABASE_SERVICE_ROLE_KEY` to the browser.
 
 Because this project already recorded a successful manual apply, do not re-run the script against that same database unless a later live inspection shows the grants are missing.
+
+## Sprint 2 Priority 1 applied migrations
+
+These files were prepared after the 27 December 2026 live read-only inspection. They were applied manually in the Supabase SQL Editor after review and approval.
+
+They were applied in the order listed at the top of this README. After each batch, read-only verification was required before continuing. Do not re-apply these files against the same database unless a later live inspection shows the objects are missing.
+
+Do not edit the existing Sprint 1 migration files.
+
+### Execution order
+
+1. `20261227_extend_profiles_sprint2.sql`
+2. `20261227_create_workspace_foundation_tables.sql`
+3. `20261227_create_workspace_auth_helpers.sql`
+4. `20261227_secure_workspace_rls.sql`
+5. `20261227_secure_profile_directory_access.sql`
+6. `20261227_create_private_storage.sql`
+
+Task 1.9 read-only verification belongs after file 2. Task 1.16 isolation fixtures belong after file 6. Do not apply from the Next.js app or with the service-role key from client code.
+
+### Avatar Storage authorization without a public membership RPC
+
+`public.shares_workspace_with(uuid)` is not created. Task 1.10 helpers must not accept a caller-supplied user id, and a public boolean RPC would let any authenticated caller probe whether they share a workspace with an arbitrary user.
+
+Coworker avatar reads use `private.can_select_avatar(object_name)`:
+
+- the helper parses the Storage object name internally
+- identity comes only from `auth.uid()`
+- the function returns a boolean and no membership rows
+- `EXECUTE` is granted to `authenticated` only so Storage RLS can evaluate the policy
+- the function lives in schema `private`, which must stay off the Supabase API exposed-schema list
+
+Do not add `private` to Dashboard API settings. PostgREST exposes `public` by default; leaving `private` unexposed keeps these helpers out of the public RPC surface.
+
+### `profiles.avatar_url` and Task 1.14
+
+Live Sprint 1 grants currently allow `authenticated` to `UPDATE` `full_name` and `avatar_url`. Task 1.14 approved client-editable fields are `full_name`, `display_name`, `avatar_path` and `theme`.
+
+Task 1.14 therefore:
+
+- keeps `authenticated` `SELECT` on `avatar_url`
+- keeps `authenticated` `UPDATE` on `full_name`
+- grants `UPDATE` on `display_name`, `avatar_path` and `theme`
+- revokes `UPDATE` on `avatar_url`
+
+Google and email signup remain compatible because `public.handle_new_user()` inserts `avatar_url` as `SECURITY DEFINER`. Existing Google avatar values stay readable. Sprint 2 avatar uploads write `avatar_path`, not client updates to `avatar_url`. The current Opero app has no client `profiles.avatar_url` update path.
+
+### Workspace owner Admin membership
+
+The approved Final Scope requires the owner to be an Admin member. Priority 1 still blocks direct client workspace and membership inserts. Priority 2 Task 2.1 owns the public `create_workspace()` function.
+
+The foundation migration adds database invariants so that later atomic creation cannot commit a workspace without its owner Admin membership:
+
+- deferred constraint triggers require `workspaces.owner_id` to have `workspace_members.role = 'admin'` at commit
+- immediate triggers block owner membership removal, reassignment and demotion while the workspace exists
+- `owner_id` cannot be changed
+
+Because the owner check is deferred, a single transaction may insert the workspace and the owner Admin membership in either order. A transaction that inserts only the workspace fails at commit. Task 1.16 fixtures must insert both rows in one privileged SQL Editor transaction. That fixture path must not grant application-user insert rights.
+
+### Storage UUID validation
+
+Storage policies no longer combine a regex with a direct `::uuid` cast. PostgreSQL does not guarantee `AND` short-circuit evaluation, so a malformed folder could raise `invalid input syntax for uuid` if the cast ran first.
+
+`private.storage_object_uuid(text)`:
+
+- requires `{uuid}/{filename}`
+- validates the UUID regex before casting
+- returns `NULL` for malformed paths
+- catches `invalid_text_representation` and returns `NULL`
+
+Storage policies call boolean wrappers around that helper. They never cast path text themselves.
+
+### Future server-side write path
+
+Priority 1 leaves these tables without `INSERT` / membership-mutation grants for `anon`, `authenticated` and `service_role`:
+
+- `workspaces`
+- `workspace_members`
+- `invitations`
+- `notifications`
+
+Later operations must keep that lock-down. They must not add unrestricted table grants and must not use the service-role key for ordinary user workspace actions.
+
+| Future operation | Priority | Intended access path | Table grants |
+|---|---|---|---|
+| Create workspace, owner Admin membership, `last_workspace_id` | 2 / Task 2.1 | `SECURITY DEFINER` `create_workspace()` using `auth.uid()` | No `workspaces` or `workspace_members` `INSERT` grant |
+| Accept invitation and create membership | 2 / Tasks 2.3–2.4 | `SECURITY DEFINER` accept function; verified email from the session | No invitation or membership mutation grant |
+| Change role / remove member | 2 / Tasks 2.5–2.7 | `SECURITY DEFINER` functions; owner protected | No membership `UPDATE` / `DELETE` grant |
+| Create invitation / revoke / decline | 9 | `SECURITY DEFINER` functions after Admin or invitee checks | No invitation `INSERT` / `UPDATE` grant |
+| Insert `invitation_accepted` / `role_changed` notifications | 2 / Task 2.2 | Internal `SECURITY DEFINER` helper called only from the atomic operations; actor from `auth.uid()` | No notification `INSERT` grant; no client `EXECUTE` on the internal helper |
+
+Required properties for those later functions:
+
+- `SECURITY DEFINER`, owner `postgres`, `search_path = ''`, fully qualified names
+- caller identity from `auth.uid()` only; never accept owner id, actor id or another user's id from the client
+- `EXECUTE` revoked from `PUBLIC`, `anon` and `service_role`
+- `EXECUTE` granted to `authenticated` only for the public operations the signed-in user is allowed to call
+- internal notification insert remains unexecutable by `authenticated`
+- app code uses the user session client and RPC, not `SUPABASE_SERVICE_ROLE_KEY`
+- Task 1.16 fixtures use the SQL Editor as `postgres`, not weakened RLS and not service-role table writes
+
+Sprint 1 recovery RPCs may continue to use server-side service-role `EXECUTE` on those existing helpers. That exception does not extend to Sprint 2 workspace tables.
+
+### Remaining Priority 1 notes
+
+- The six Sprint 2 files were applied manually in the Supabase SQL Editor. Tasks 1.3–1.16 are complete. Task 1.16 remains complete with accepted exception T116-EX-UNVERIFIED-INVITE-READ. `invite.unverified.read` remains BLOCKED. Invitation privacy remains PARTIALLY VERIFIED.
+- `public.is_workspace_member`, `is_workspace_admin`, `is_workspace_owner` and `current_verified_email` remain `EXECUTE`-granted to `authenticated` because Task 1.10 and invitation RLS need them. They answer only about the current session.
+- Previously issued signed Storage URLs remain usable until expiry. That limitation is unchanged.
+- `service_role` privileges on Sprint 1 `public.profiles` stay unchanged by these Sprint 2 files.
