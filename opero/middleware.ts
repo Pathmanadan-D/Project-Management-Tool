@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isGuestOnlyPath, isProtectedPath } from "@/lib/auth/protected-routes";
+import {
+  DEFAULT_RETURN_DESTINATION,
+  getSafeReturnDestination,
+  RETURN_DESTINATION_PARAM,
+} from "@/lib/auth/safe-return-destination";
 import { copySessionState, updateSession } from "@/lib/supabase/middleware";
 
 const VERIFY_EMAIL_CALLBACK_PARAMS = [
@@ -80,6 +85,10 @@ export async function middleware(request: NextRequest) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.search = "";
+    const destination = getSafeReturnDestination(pathname);
+    if (destination !== DEFAULT_RETURN_DESTINATION) {
+      loginUrl.searchParams.set(RETURN_DESTINATION_PARAM, destination);
+    }
     const redirectResponse = copySessionState(
       session.response,
       NextResponse.redirect(loginUrl)
@@ -90,7 +99,13 @@ export async function middleware(request: NextRequest) {
 
   if (isGuestOnlyPath(pathname) && session.status === "authenticated") {
     const dashboardUrl = request.nextUrl.clone();
-    dashboardUrl.pathname = "/dashboard";
+    const destinations = request.nextUrl.searchParams.getAll(
+      RETURN_DESTINATION_PARAM
+    );
+    dashboardUrl.pathname =
+      pathname === "/login" && destinations.length === 1
+        ? getSafeReturnDestination(destinations[0])
+        : DEFAULT_RETURN_DESTINATION;
     dashboardUrl.search = "";
     return copySessionState(
       session.response,

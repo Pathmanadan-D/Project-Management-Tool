@@ -5,8 +5,8 @@
  * Match the public pathnames instead of the route-group folder name.
  *
  * Current inventory:
- * - `(dashboard)` group: `/dashboard`
- * - Application pages currently outside that group: `/projects`, `/tasks`
+ * - `(dashboard)` group: `/dashboard`, `/w/[workspaceId]`, `/create-workspace`
+ * - Planned account-level routes: `/invitations`, `/settings`
  *
  * Nested paths under these prefixes are protected by the same rule so future
  * dashboard routes inherit enforcement without matching `/(dashboard)/`.
@@ -14,8 +14,10 @@
 
 export const PROTECTED_ROUTE_PREFIXES = [
   "/dashboard",
-  "/projects",
-  "/tasks",
+  "/w",
+  "/create-workspace",
+  "/invitations",
+  "/settings",
 ] as const;
 
 export function isProtectedPath(pathname: string): boolean {

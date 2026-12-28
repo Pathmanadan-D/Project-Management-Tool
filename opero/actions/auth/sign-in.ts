@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { getSafeAuthErrorLog } from "@/lib/auth/safe-auth-error-log";
+import { getSafeReturnDestination } from "@/lib/auth/safe-return-destination";
 import { createClient } from "@/lib/supabase/server";
 import {
   getRememberMePreferenceCookieOptions,
@@ -12,10 +13,11 @@ interface SignInInput {
   email: string;
   password: string;
   rememberMe: boolean;
+  returnDestination?: unknown;
 }
 
 type SignInResult =
-  | { success: true }
+  | { success: true; redirectTo: string }
   | { success: false; error: string };
 
 const INVALID_CREDENTIALS_ERROR =
@@ -101,7 +103,10 @@ export async function signInAction(
       getRememberMePreferenceCookieOptions(rememberMe)
     );
 
-    return { success: true };
+    return {
+      success: true,
+      redirectTo: getSafeReturnDestination(input.returnDestination),
+    };
   } catch (error) {
     console.error("signInAction error:", getSafeAuthErrorLog(error));
 

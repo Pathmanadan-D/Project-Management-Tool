@@ -23,7 +23,11 @@ function isAuthRoute(pathname: string): boolean {
 }
 
 function isDashboardRoute(pathname: string): boolean {
-  return pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  return (
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/") ||
+    /^\/w\/[^/]+\/dashboard\/?$/.test(pathname)
+  );
 }
 
 function isLegalRoute(pathname: string): boolean {
@@ -32,6 +36,10 @@ function isLegalRoute(pathname: string): boolean {
 
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
+  const workspaceMatch = pathname.match(
+    /^\/w\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i
+  );
+  const workspaceId = workspaceMatch ? workspaceMatch[1].toLowerCase() : null;
   const hideNavbar = isAuthRoute(pathname) || isLegalRoute(pathname);
   const showNavbarThemeToggle = !isDashboardRoute(pathname);
 
@@ -41,7 +49,7 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <>
-      {hideNavbar ? null : <Navbar showThemeToggle={showNavbarThemeToggle} />}
+      {hideNavbar ? null : <Navbar showThemeToggle={showNavbarThemeToggle} workspaceId={workspaceId} />}
       <main className="flex-1">{children}</main>
     </>
   );

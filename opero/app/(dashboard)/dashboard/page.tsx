@@ -1,18 +1,32 @@
-import { ThemeToggle } from "@/components/theme-toggle";
-import { LogoutButton } from "@/app/(dashboard)/dashboard/logout-button";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { resolveWorkspaceEntry } from "@/services/supabase/workspaces";
 
-export default function DashboardPage() {
-  return (
-    <div className="min-h-full bg-secondary p-8">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          Dashboard — Coming in Sprint 2
-        </h1>
-        <div className="flex items-center gap-2">
-          <ThemeToggle />
-          <LogoutButton />
-        </div>
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage() {
+  const resolution = await resolveWorkspaceEntry();
+
+  if (resolution.status === "resolved") {
+    redirect(`/w/${resolution.workspaceId}/dashboard`);
+  }
+
+  if (resolution.status === "preference_failed") {
+    return (
+      <div className="p-8 text-foreground" role="alert">
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <p className="mt-2 text-muted-foreground">
+          Your workspace preference could not be saved. You can still open your workspace.
+        </p>
+        <Link
+          href={`/w/${resolution.workspaceId}/dashboard`}
+          className="mt-4 inline-block text-primary underline"
+        >
+          Open workspace
+        </Link>
       </div>
-    </div>
-  );
+    );
+  }
+
+  redirect("/create-workspace");
 }

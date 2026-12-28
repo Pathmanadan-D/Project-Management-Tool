@@ -93,7 +93,11 @@ function FieldErrorMessage({ id, message }: FieldErrorMessageProps) {
   );
 }
 
-export function LoginForm() {
+interface LoginFormProps {
+  returnDestination: string;
+}
+
+export function LoginForm({ returnDestination }: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
@@ -194,6 +198,7 @@ export function LoginForm() {
         email,
         password,
         rememberMe,
+        returnDestination,
       });
 
       if (!result.success) {
@@ -201,7 +206,7 @@ export function LoginForm() {
         return;
       }
 
-      router.push("/dashboard");
+      router.push(result.redirectTo);
       router.refresh();
     } catch {
       console.error("handleSubmit login error: unexpected client failure");
