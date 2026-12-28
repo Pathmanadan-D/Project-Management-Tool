@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { WorkspaceShell } from "@/features/app-shell/components/workspace-shell";
+import { getAuthenticatedWorkspaceList } from "@/services/supabase/workspace-list";
 import { getWorkspaceShellData } from "@/services/supabase/workspace-shell";
 import { requireWorkspaceAccess } from "@/services/supabase/workspaces";
 
@@ -17,18 +19,37 @@ export default async function WorkspaceLayout({
 }: WorkspaceLayoutProps) {
   const { workspaceId } = await params;
   const workspace = await requireWorkspaceAccess(workspaceId);
-  const [shell, cookieStore] = await Promise.all([
+  const [shell, cookieStore, workspaceList] = await Promise.all([
     getWorkspaceShellData(workspace),
     cookies(),
+    getAuthenticatedWorkspaceList(),
   ]);
 
+  if (workspaceList.status === "unauthenticated") {
+    redirect("/login");
+  }
+
+  if (workspaceList.status === "empty") {
+    redirect("/dashboard");
+  }
+
+  if (
+    workspaceList.status === "ok" &&
+    !workspaceList.workspaces.some((item) => item.workspaceId === workspace.workspaceId)
+  ) {
+    redirect("/dashboard");
+  }
+
   return (
-    <WorkspaceShell
-      key={workspace.workspaceId}
-      shell={shell}
-      initialCollapsed={cookieStore.get("opero-sidebar-collapsed")?.value === "true"}
-    >
-      {children}
-    </WorkspaceShell>
+    <Suspense fallback={null}>
+      <WorkspaceShell
+        key={workspace.workspaceId}
+        shell={shell}
+        workspaceList={workspaceList}
+        initialCollapsed={cookieStore.get("opero-sidebar-collapsed")?.value === "true"}
+      >
+        {children}
+      </WorkspaceShell>
+    </Suspense>
   );
 }

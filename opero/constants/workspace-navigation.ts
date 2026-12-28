@@ -6,6 +6,8 @@ import {
   Clock,
   FolderKanban,
   LayoutDashboard,
+  Mail,
+  Plus,
   Search,
   Settings,
   UserRound,
@@ -37,6 +39,8 @@ export const WORKSPACE_NAVIGATION = {
   invite: { label: "Invite Teammates", icon: UserPlus, route: null, enabled: false, requiredRole: "admin" },
   profile: { label: "My Profile", icon: UserRound, route: null, enabled: false },
   search: { label: "Search", icon: Search, route: null, enabled: false },
+  createWorkspace: { label: "Create New Workspace", icon: Plus, route: null, enabled: true },
+  joinWorkspace: { label: "Join a Workspace / Invitations", icon: Mail, route: null, enabled: false },
 } as const satisfies Record<string, WorkspaceNavigationItem>;
 
 export const MAIN_NAVIGATION: readonly WorkspaceNavigationItem[] = [

@@ -14,14 +14,19 @@ import {
   type WorkspaceNavigationItem,
 } from "@/constants/workspace-navigation";
 import { ShellImage } from "@/features/app-shell/components/shell-image";
+import { WorkspaceSwitcher } from "@/features/app-shell/components/workspace-switcher";
 import { cn } from "@/lib/utils";
+import type { AuthenticatedWorkspaceListResult } from "@/services/supabase/workspace-list";
 import type { WorkspaceShellData } from "@/services/supabase/workspace-shell";
 
 interface WorkspaceSidebarProps {
   shell: WorkspaceShellData;
+  workspaceList: AuthenticatedWorkspaceListResult;
   pathname: string;
   collapsed?: boolean;
+  inDrawer?: boolean;
   onNavigate?: () => void;
+  onSwitchingChange?: (switching: boolean) => void;
 }
 
 interface SidebarTooltipProps {
@@ -48,8 +53,12 @@ function SidebarTooltip({ collapsed, label, children }: SidebarTooltipProps) {
   );
 }
 
-interface NavigationListProps extends WorkspaceSidebarProps {
+interface NavigationListProps {
   items: readonly WorkspaceNavigationItem[];
+  shell: WorkspaceShellData;
+  pathname: string;
+  collapsed?: boolean;
+  onNavigate?: () => void;
 }
 
 function NavigationList({
@@ -145,9 +154,12 @@ export function RoleBadge({ role }: { role: WorkspaceShellData["role"] }) {
 
 export function WorkspaceSidebar({
   shell,
+  workspaceList,
   pathname,
   collapsed = false,
+  inDrawer = false,
   onNavigate,
+  onSwitchingChange,
 }: WorkspaceSidebarProps) {
   return (
     <Tooltip.Provider delayDuration={200}>
@@ -166,32 +178,14 @@ export function WorkspaceSidebar({
         </div>
 
         <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-          <div
-            data-slot="workspace-switcher-placeholder"
-            className={cn("border-b border-sidebar-border p-3", collapsed && "px-2")}
-          >
-            <SidebarTooltip collapsed={collapsed} label={shell.workspaceName}>
-              <div
-                tabIndex={collapsed ? 0 : undefined}
-                className={cn(
-                  "flex min-w-0 items-center gap-2 rounded-lg p-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-                  collapsed && "justify-center p-0"
-                )}
-              >
-                <ShellImage
-                  src={shell.workspaceLogoUrl}
-                  name={shell.workspaceName}
-                  className="rounded-lg"
-                />
-                <span
-                  title={shell.workspaceName}
-                  className={cn("min-w-0 flex-1 truncate text-sm font-medium", collapsed && "sr-only")}
-                >
-                  {shell.workspaceName}
-                </span>
-              </div>
-            </SidebarTooltip>
-          </div>
+          <WorkspaceSwitcher
+            shell={shell}
+            workspaceList={workspaceList}
+            collapsed={collapsed}
+            inDrawer={inDrawer}
+            onNavigate={onNavigate}
+            onSwitchingChange={onSwitchingChange}
+          />
 
           <nav aria-label="Workspace navigation" className={cn("flex flex-col gap-4 p-3", collapsed && "px-2")}>
             <NavigationList

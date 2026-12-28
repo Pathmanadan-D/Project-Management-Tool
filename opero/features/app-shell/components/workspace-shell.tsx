@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { AuthorizedDashboardContext } from "@/components/shared/error-state";
 import { OfflineBanner } from "@/components/shared/offline-banner";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Sheet,
   SheetContent,
@@ -23,22 +24,28 @@ import { WorkspaceBreadcrumb } from "@/features/app-shell/components/workspace-b
 import { WorkspaceSidebar } from "@/features/app-shell/components/workspace-sidebar";
 import { useSidebar } from "@/features/app-shell/hooks/use-sidebar";
 import { cn } from "@/lib/utils";
+import type { AuthenticatedWorkspaceListResult } from "@/services/supabase/workspace-list";
 import type { WorkspaceShellData } from "@/services/supabase/workspace-shell";
 
 interface WorkspaceShellProps {
   shell: WorkspaceShellData;
+  workspaceList: AuthenticatedWorkspaceListResult;
   initialCollapsed: boolean;
   children: ReactNode;
 }
 
 export function WorkspaceShell({
   shell,
+  workspaceList,
   initialCollapsed,
   children,
 }: WorkspaceShellProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { collapsed, toggle, viewport } = useSidebar(initialCollapsed);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
+  const [switching, setSwitching] = useState<boolean>(false);
+  const preferenceNotice = searchParams.get("preference") === "unsaved";
   const [drawerLocation, setDrawerLocation] = useState<string>(
     `${pathname}:${viewport}`,
   );
@@ -75,8 +82,10 @@ export function WorkspaceShell({
         >
           <WorkspaceSidebar
             shell={shell}
+            workspaceList={workspaceList}
             pathname={pathname}
             collapsed={collapsed}
+            onSwitchingChange={setSwitching}
           />
         </aside>
 
@@ -124,8 +133,11 @@ export function WorkspaceShell({
                 </SheetTitle>
                 <WorkspaceSidebar
                   shell={shell}
+                  workspaceList={workspaceList}
                   pathname={pathname}
+                  inDrawer
                   onNavigate={() => setDrawerOpen(false)}
+                  onSwitchingChange={setSwitching}
                 />
               </SheetContent>
             </Sheet>
@@ -178,12 +190,26 @@ export function WorkspaceShell({
             pathname={pathname}
           />
           <OfflineBanner />
+          {preferenceNotice ? (
+            <p className="border-b border-border bg-background px-4 py-3 text-sm text-muted-foreground sm:px-6" role="status">
+              Your workspace preference could not be saved. You can continue using this workspace.
+            </p>
+          ) : null}
           <main
             id="workspace-content"
             tabIndex={-1}
             className="min-w-0 outline-none"
           >
-            {children}
+            {switching ? (
+              <div className="flex flex-col gap-4 p-4 sm:p-6 lg:p-8" aria-busy="true" aria-live="polite">
+                <span className="sr-only">Switching workspace</span>
+                <Skeleton className="h-8 w-48" />
+                <Skeleton className="h-4 w-full max-w-xl" />
+                <Skeleton className="h-4 w-full max-w-lg" />
+              </div>
+            ) : (
+              children
+            )}
           </main>
         </div>
       </div>
