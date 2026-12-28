@@ -18,6 +18,17 @@ Sprint 2 Priority 1 files below were applied manually in the Supabase SQL Editor
 9. `20261227_secure_profile_directory_access.sql` (Task 1.14)
 10. `20261227_create_private_storage.sql` (Task 1.15)
 
+Sprint 2 Priority 2 files below were **applied manually in the Supabase SQL Editor** on 28 December 2026, in this order, as reported by the user. Every migration returned "Success. No rows returned". Runtime verification is complete with one accepted testing exception; see `tasks/Task_2.8_Verification_Report.md`. Do not re-apply these files to the same database.
+
+11. `20261228000101_create_workspace.sql` (Task 2.1)
+12. `20261228000102_create_internal_notification.sql` (Task 2.2)
+13. `20261228000103_accept_invitation.sql` (Task 2.3)
+14. `20261228000104_add_invitation_accepted_notification.sql` (Task 2.4)
+15. `20261228000105_change_workspace_member_role.sql` (Task 2.5)
+16. `20261228000106_add_role_changed_notification.sql` (Task 2.6)
+17. `20261228000107_remove_workspace_member.sql` (Task 2.7)
+18. `20261228000108_align_last_workspace_preference_locking.sql` (Priority 2 concurrency)
+
 Do not apply these scripts from the Next.js app or with the service-role key from client code.
 
 ## `auth_provider` semantics (Task 6.6)
