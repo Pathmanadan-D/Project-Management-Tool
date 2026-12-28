@@ -40,7 +40,10 @@ export function AppShell({ children }: AppShellProps) {
     /^\/w\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i
   );
   const workspaceId = workspaceMatch ? workspaceMatch[1].toLowerCase() : null;
-  const hideNavbar = isAuthRoute(pathname) || isLegalRoute(pathname);
+  const hideNavbar =
+    isAuthRoute(pathname) ||
+    isLegalRoute(pathname) ||
+    pathname === "/create-workspace";
   const showNavbarThemeToggle = !isDashboardRoute(pathname);
 
   if (isLegalRoute(pathname)) {

@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    serverActions: {
+      // Allow a 2 MB logo plus form fields and multipart overhead.
+      bodySizeLimit: "3mb",
+    },
+  },
   images: {
     remotePatterns: [
       {
