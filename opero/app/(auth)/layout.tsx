@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { OperoLogo } from "@/components/shared/opero-logo";
 import { CardContent, CardHeader } from "@/components/ui/card";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AuthCard } from "@/features/auth/components/auth-card";
@@ -25,15 +25,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
       <div className="relative z-10 w-full max-w-md">
         <AuthCard>
           <CardHeader className="items-center">
-            <Link
-              href="/"
-              className="flex items-center gap-2 text-foreground transition-opacity hover:opacity-80"
-            >
-              <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
-                O
-              </span>
-              <span className="text-lg font-semibold tracking-tight">Opero</span>
-            </Link>
+            <OperoLogo href="/" />
           </CardHeader>
           <CardContent>{children}</CardContent>
         </AuthCard>

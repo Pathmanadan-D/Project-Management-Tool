@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 const LOGOUT_FAILED_ERROR =
   "Unable to log out right now. Please try again.";
 
-export function LogoutButton() {
+export function useLogout() {
   const isSubmittingRef = useRef<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +42,12 @@ export function LogoutButton() {
       setIsSubmitting(false);
     }
   }
+
+  return { handleLogout, isSubmitting, error };
+}
+
+export function LogoutButton() {
+  const { handleLogout, isSubmitting, error } = useLogout();
 
   return (
     <div className="flex flex-col items-end gap-2">

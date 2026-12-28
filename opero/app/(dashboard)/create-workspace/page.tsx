@@ -1,5 +1,6 @@
 import { LogoutButton } from "@/app/(dashboard)/dashboard/logout-button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { OperoLogo } from "@/components/shared/opero-logo";
 import { Card, CardContent } from "@/components/ui/card";
 import { CreateWorkspaceForm } from "@/features/workspace/components/create-workspace-form";
 import { requireWorkspaceUser } from "@/lib/supabase/auth-helpers";
@@ -13,15 +14,7 @@ export default async function CreateWorkspacePage() {
     <div className="min-h-full flex-1 bg-secondary px-4 py-6 text-foreground sm:px-6 sm:py-10">
       <div className="mx-auto w-full max-w-xl">
         <div className="mb-6 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
-            >
-              O
-            </span>
-            <span className="text-lg font-semibold tracking-tight">Opero</span>
-          </div>
+          <OperoLogo href="/dashboard" />
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <LogoutButton />

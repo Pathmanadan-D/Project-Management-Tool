@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  logging: {
+    // Server Function logs include arguments, which can contain credentials.
+    serverFunctions: false,
+  },
   experimental: {
     serverActions: {
       // Allow a 2 MB logo plus form fields and multipart overhead.

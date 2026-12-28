@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import { AppShell } from "@/components/app-shell";
+import { NavigationTracker } from "@/components/shared/error-state";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
@@ -33,6 +34,7 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col">
         <ThemeProvider>
           <div className="flex min-h-full flex-1 flex-col">
+            <NavigationTracker />
             <AppShell>{children}</AppShell>
           </div>
         </ThemeProvider>

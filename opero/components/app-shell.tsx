@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Navbar from "@/components/navbar";
+import { isProtectedPath } from "@/lib/auth/protected-routes";
 
 interface AppShellProps {
   children: ReactNode;
@@ -36,23 +37,28 @@ function isLegalRoute(pathname: string): boolean {
 
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
-  const workspaceMatch = pathname.match(
-    /^\/w\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i
-  );
-  const workspaceId = workspaceMatch ? workspaceMatch[1].toLowerCase() : null;
   const hideNavbar =
     isAuthRoute(pathname) ||
     isLegalRoute(pathname) ||
     pathname === "/create-workspace";
   const showNavbarThemeToggle = !isDashboardRoute(pathname);
 
-  if (isLegalRoute(pathname)) {
+  if (
+    isLegalRoute(pathname) ||
+    pathname === "/w" ||
+    pathname.startsWith("/w/")
+  ) {
     return children;
   }
 
   return (
     <>
-      {hideNavbar ? null : <Navbar showThemeToggle={showNavbarThemeToggle} workspaceId={workspaceId} />}
+      {hideNavbar ? null : (
+        <Navbar
+          showThemeToggle={showNavbarThemeToggle}
+          logoHref={isProtectedPath(pathname) ? "/dashboard" : "/"}
+        />
+      )}
       <main className="flex-1">{children}</main>
     </>
   );

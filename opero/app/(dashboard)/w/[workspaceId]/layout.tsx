@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
+import { WorkspaceShell } from "@/features/app-shell/components/workspace-shell";
+import { getWorkspaceShellData } from "@/services/supabase/workspace-shell";
 import { requireWorkspaceAccess } from "@/services/supabase/workspaces";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +16,19 @@ export default async function WorkspaceLayout({
   params,
 }: WorkspaceLayoutProps) {
   const { workspaceId } = await params;
-  await requireWorkspaceAccess(workspaceId);
-  return children;
+  const workspace = await requireWorkspaceAccess(workspaceId);
+  const [shell, cookieStore] = await Promise.all([
+    getWorkspaceShellData(workspace),
+    cookies(),
+  ]);
+
+  return (
+    <WorkspaceShell
+      key={workspace.workspaceId}
+      shell={shell}
+      initialCollapsed={cookieStore.get("opero-sidebar-collapsed")?.value === "true"}
+    >
+      {children}
+    </WorkspaceShell>
+  );
 }
