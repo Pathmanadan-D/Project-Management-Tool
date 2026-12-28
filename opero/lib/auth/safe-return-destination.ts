@@ -7,7 +7,7 @@ const INTERNAL_ORIGIN = "https://opero.invalid";
 const ALLOWED_CHARACTERS = /^\/[A-Za-z0-9/-]*$/;
 const STATIC_DESTINATIONS: readonly string[] = ["/dashboard", "/create-workspace"];
 const WORKSPACE_DESTINATION =
-  /^\/w\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(dashboard|projects|my-tasks)$/i;
+  /^\/w\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(dashboard|projects|my-tasks|calendar|sprints|time-tracking|reports)$/i;
 
 export function getSafeReturnDestination(destination: unknown): string {
   if (

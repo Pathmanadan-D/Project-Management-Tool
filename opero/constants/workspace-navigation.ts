@@ -28,12 +28,12 @@ export interface WorkspaceNavigationItem {
 
 export const WORKSPACE_NAVIGATION = {
   dashboard: { label: "Dashboard", icon: LayoutDashboard, route: "dashboard", enabled: true },
-  myTasks: { label: "My Tasks", icon: CheckSquare, route: "my-tasks", enabled: false },
-  projects: { label: "Projects", icon: FolderKanban, route: "projects", enabled: false },
-  calendar: { label: "Calendar", icon: CalendarDays, route: "calendar", enabled: false },
-  sprints: { label: "Sprints", icon: Zap, route: "sprints", enabled: false },
-  timeTracking: { label: "Time Tracking", icon: Clock, route: "time-tracking", enabled: false },
-  reports: { label: "Reports", icon: ChartColumn, route: "reports", enabled: false },
+  myTasks: { label: "My Tasks", icon: CheckSquare, route: "my-tasks", enabled: true },
+  projects: { label: "Projects", icon: FolderKanban, route: "projects", enabled: true },
+  calendar: { label: "Calendar", icon: CalendarDays, route: "calendar", enabled: true },
+  sprints: { label: "Sprints", icon: Zap, route: "sprints", enabled: true },
+  timeTracking: { label: "Time Tracking", icon: Clock, route: "time-tracking", enabled: true },
+  reports: { label: "Reports", icon: ChartColumn, route: "reports", enabled: true },
   notifications: { label: "Notifications", icon: Bell, route: "notifications", enabled: false },
   settings: { label: "Settings", icon: Settings, route: "settings", enabled: false },
   invite: { label: "Invite Teammates", icon: UserPlus, route: null, enabled: false, requiredRole: "admin" },
