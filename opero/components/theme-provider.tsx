@@ -6,9 +6,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { updateThemeAction } from "@/actions/profile/update-theme";
 
 const STORAGE_KEY = "opero-theme";
 const THEMES = ["light", "dark"] as const;
@@ -18,6 +20,7 @@ interface ThemeContextValue {
   theme: ThemeName;
   resolvedTheme: ThemeName;
   setTheme: (theme: string) => void;
+  themeSaveError: string | null;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -29,17 +32,26 @@ function isThemeName(value: string | null): value is ThemeName {
 // Standalone so it can be serialized into the server HTML. It must not close
 // over module state. React 19 warns if this script is created during a client
 // render, which is what Next.js does for a nested notFound() recovery shell.
-function applyStoredTheme(storageKey: string, defaultTheme: string, themes: string[]) {
+function applyStoredTheme(
+  storageKey: string,
+  defaultTheme: string,
+  themes: string[],
+  accountTheme: string | null
+) {
   const root = document.documentElement;
   let theme = defaultTheme;
 
-  try {
-    const stored = localStorage.getItem(storageKey);
-    if (stored) {
-      theme = stored;
+  if (accountTheme === "light" || accountTheme === "dark") {
+    theme = accountTheme;
+  } else {
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored) {
+        theme = stored;
+      }
+    } catch {
+      theme = defaultTheme;
     }
-  } catch {
-    theme = defaultTheme;
   }
 
   if (!themes.includes(theme)) {
@@ -92,10 +104,48 @@ function withoutTransitions(update: () => void) {
 
 interface ThemeProviderProps {
   children: ReactNode;
+  accountId?: string | null;
+  accountTheme?: ThemeName | null;
 }
 
-export function ThemeProvider({ children }: ThemeProviderProps) {
-  const [theme, setThemeState] = useState<ThemeName>(readStoredTheme);
+export function ThemeProvider({
+  children,
+  accountId = null,
+  accountTheme = null,
+}: ThemeProviderProps) {
+  const [theme, setThemeState] = useState<ThemeName>(
+    accountTheme ?? readStoredTheme
+  );
+  const [themeSaveError, setThemeSaveError] = useState<string | null>(null);
+  const persistRequestId = useRef(0);
+  const accountIdRef = useRef(accountId);
+
+  const persistTheme = useCallback((nextTheme: ThemeName) => {
+    if (!accountIdRef.current) {
+      return;
+    }
+
+    const requestId = persistRequestId.current + 1;
+    persistRequestId.current = requestId;
+
+    void updateThemeAction(nextTheme).then((result) => {
+      if (requestId !== persistRequestId.current) {
+        return;
+      }
+      if (!result.success) {
+        setThemeSaveError(result.error);
+        return;
+      }
+      setThemeSaveError(null);
+    }).catch(() => {
+      if (requestId !== persistRequestId.current) {
+        return;
+      }
+      setThemeSaveError(
+        "Your theme preference could not be saved to your account. Please try again."
+      );
+    });
+  }, []);
 
   const setTheme = useCallback((nextTheme: string) => {
     if (!isThemeName(nextTheme)) {
@@ -111,11 +161,34 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         // Theme still applies for this page when storage is unavailable.
       }
     });
-  }, []);
+    persistTheme(nextTheme);
+  }, [persistTheme]);
 
   useEffect(() => {
     applyThemeClass(theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (accountIdRef.current === accountId) {
+      return;
+    }
+
+    accountIdRef.current = accountId;
+    persistRequestId.current += 1;
+    setThemeSaveError(null);
+
+    if (accountTheme) {
+      withoutTransitions(() => {
+        applyThemeClass(accountTheme);
+        setThemeState(accountTheme);
+        try {
+          localStorage.setItem(STORAGE_KEY, accountTheme);
+        } catch {
+          // Keep the restored account theme even if storage is unavailable.
+        }
+      });
+    }
+  }, [accountId, accountTheme]);
 
   useEffect(() => {
     function onStorage(event: StorageEvent) {
@@ -138,11 +211,12 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
       theme,
       resolvedTheme: theme,
       setTheme,
+      themeSaveError,
     }),
-    [setTheme, theme]
+    [setTheme, theme, themeSaveError]
   );
 
-  const themeScript = `(${applyStoredTheme.toString()})(${JSON.stringify(STORAGE_KEY)},"light",${JSON.stringify(THEMES)})`;
+  const themeScript = `(${applyStoredTheme.toString()})(${JSON.stringify(STORAGE_KEY)},"light",${JSON.stringify(THEMES)},${JSON.stringify(accountTheme)})`;
 
   return (
     <ThemeContext.Provider value={value}>
@@ -157,7 +231,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   );
 }
 
-export function useTheme(): Pick<ThemeContextValue, "resolvedTheme" | "setTheme" | "theme"> {
+export function useTheme(): Pick<
+  ThemeContextValue,
+  "resolvedTheme" | "setTheme" | "theme" | "themeSaveError"
+> {
   const context = useContext(ThemeContext);
 
   if (!context) {
@@ -165,6 +242,7 @@ export function useTheme(): Pick<ThemeContextValue, "resolvedTheme" | "setTheme"
       theme: "light",
       resolvedTheme: "light",
       setTheme: () => {},
+      themeSaveError: null,
     };
   }
 

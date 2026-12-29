@@ -219,7 +219,7 @@ export function WorkspaceSidebar({
                 collapsed && "justify-center"
               )}
             >
-              <ShellImage src={shell.user.avatarUrl} name={shell.user.name} />
+              <ShellImage src={shell.user.avatarUrl} fallbackSrcs={[shell.user.avatarFallbackUrl]} name={shell.user.name} />
               <div className={cn("flex min-w-0 flex-1 flex-col gap-1", collapsed && "sr-only")}>
                 <span title={shell.user.name} className="truncate text-sm font-medium">
                   {shell.user.name}

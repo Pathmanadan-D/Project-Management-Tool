@@ -1,6 +1,11 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import {
+  accountDisplayName,
+  createAuthorizedSignedUrl,
+  resolveAvatarSources,
+} from "@/services/supabase/private-images";
 import type { WorkspaceContext } from "@/services/supabase/workspaces";
 
 export interface WorkspaceShellData {
@@ -12,38 +17,8 @@ export interface WorkspaceShellData {
     name: string;
     email: string;
     avatarUrl: string | null;
+    avatarFallbackUrl: string | null;
   };
-}
-
-const SIGNED_URL_SECONDS = 300;
-
-function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-async function signedImage(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  bucket: "workspace-logos" | "avatars",
-  folder: string,
-  path: unknown
-): Promise<string | null> {
-  if (typeof path !== "string" || !path.startsWith(`${folder}/`)) return null;
-  const filename = path.slice(folder.length + 1);
-  if (!filename || filename.includes("/") || filename === "." || filename === "..") return null;
-
-  try {
-    const { data, error } = await supabase.storage
-      .from(bucket)
-      .createSignedUrl(path, SIGNED_URL_SECONDS);
-    if (error) {
-      console.error("getWorkspaceShellData error: image URL unavailable", { bucket });
-      return null;
-    }
-    return data?.signedUrl ?? null;
-  } catch {
-    console.error("getWorkspaceShellData error: image URL unavailable", { bucket });
-    return null;
-  }
 }
 
 export async function getWorkspaceShellData(
@@ -78,21 +53,14 @@ export async function getWorkspaceShellData(
 
   const profile = profileResult.data;
   const [workspaceLogoUrl, storedAvatarUrl] = await Promise.all([
-    signedImage(supabase, "workspace-logos", workspace.workspaceId, workspaceResult.data?.logo_path),
-    signedImage(supabase, "avatars", workspace.userId, profile?.avatar_path),
+    createAuthorizedSignedUrl(
+      supabase,
+      "workspace-logos",
+      workspace.workspaceId,
+      workspaceResult.data?.logo_path
+    ),
+    createAuthorizedSignedUrl(supabase, "avatars", workspace.userId, profile?.avatar_path),
   ]);
-
-  let avatarUrl = storedAvatarUrl;
-  if (!avatarUrl && !profile?.avatar_path) {
-    const legacyAvatar = text(profile?.avatar_url);
-    try {
-      if (legacyAvatar && new URL(legacyAvatar).protocol === "https:") {
-        avatarUrl = legacyAvatar;
-      }
-    } catch {
-      // Use initials when the stored avatar URL is invalid.
-    }
-  }
 
   return {
     workspaceId: workspace.workspaceId,
@@ -100,9 +68,9 @@ export async function getWorkspaceShellData(
     workspaceLogoUrl,
     role: workspace.role,
     user: {
-      name: text(profile?.display_name) || text(profile?.full_name) || "Opero user",
+      name: accountDisplayName(profile?.display_name, profile?.full_name),
       email: user.email ?? "",
-      avatarUrl,
+      ...resolveAvatarSources(storedAvatarUrl, profile?.avatar_url),
     },
   };
 }

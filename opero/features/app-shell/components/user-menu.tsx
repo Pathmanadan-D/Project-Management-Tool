@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import Link from "next/link";
 import { LogOut, Moon } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { DropdownMenu } from "radix-ui";
@@ -10,6 +11,7 @@ import {
   canShowNavigationItem,
   UNAVAILABLE_HINT,
   WORKSPACE_NAVIGATION,
+  workspaceRoute,
   type WorkspaceNavigationItem,
 } from "@/constants/workspace-navigation";
 import { ShellImage } from "@/features/app-shell/components/shell-image";
@@ -52,13 +54,21 @@ function MenuLogout() {
 }
 
 export function UserMenu({ shell }: UserMenuProps) {
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme, themeSaveError } = useTheme();
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
   const isDark = mounted && resolvedTheme === "dark";
 
-  const entries: { item: WorkspaceNavigationItem; label: string }[] = [
-    { item: WORKSPACE_NAVIGATION.profile, label: WORKSPACE_NAVIGATION.profile.label },
-    { item: WORKSPACE_NAVIGATION.settings, label: "Workspace Settings" },
+  const entries: { item: WorkspaceNavigationItem; label: string; href: string | null }[] = [
+    {
+      item: WORKSPACE_NAVIGATION.profile,
+      label: WORKSPACE_NAVIGATION.profile.label,
+      href: "/settings/profile",
+    },
+    {
+      item: WORKSPACE_NAVIGATION.settings,
+      label: "Workspace Settings",
+      href: workspaceRoute(shell.workspaceId, "settings"),
+    },
   ];
 
   return (
@@ -71,7 +81,7 @@ export function UserMenu({ shell }: UserMenuProps) {
           className="rounded-full"
           aria-label={`Open account menu for ${shell.user.name}`}
         >
-          <ShellImage src={shell.user.avatarUrl} name={shell.user.name} />
+          <ShellImage src={shell.user.avatarUrl} fallbackSrcs={[shell.user.avatarFallbackUrl]} name={shell.user.name} />
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -82,7 +92,7 @@ export function UserMenu({ shell }: UserMenuProps) {
           className="z-50 max-h-(--radix-dropdown-menu-content-available-height) w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
         >
           <DropdownMenu.Label className="flex min-w-0 items-center gap-3 p-2">
-            <ShellImage src={shell.user.avatarUrl} name={shell.user.name} className="size-10" />
+            <ShellImage src={shell.user.avatarUrl} fallbackSrcs={[shell.user.avatarFallbackUrl]} name={shell.user.name} className="size-10" />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="truncate text-sm font-medium" title={shell.user.name}>
                 {shell.user.name}
@@ -99,19 +109,28 @@ export function UserMenu({ shell }: UserMenuProps) {
 
           {entries
             .filter(({ item }) => canShowNavigationItem(item, shell.role))
-            .map(({ item, label }) => {
+            .map(({ item, label, href }) => {
               const Icon = item.icon;
+              const available = item.enabled && href;
               return (
                 <DropdownMenu.Item
                   key={label}
-                  disabled={!item.enabled}
+                  disabled={!available}
                   className={itemClass}
+                  asChild={Boolean(available)}
                 >
-                  <Icon className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="flex-1">{label}</span>
-                  {!item.enabled ? (
-                    <span className="text-xs text-muted-foreground">{UNAVAILABLE_HINT}</span>
-                  ) : null}
+                  {available ? (
+                    <Link href={href}>
+                      <Icon className="size-4 shrink-0" aria-hidden="true" />
+                      <span className="flex-1">{label}</span>
+                    </Link>
+                  ) : (
+                    <>
+                      <Icon className="size-4 shrink-0" aria-hidden="true" />
+                      <span className="flex-1">{label}</span>
+                      <span className="text-xs text-muted-foreground">{UNAVAILABLE_HINT}</span>
+                    </>
+                  )}
                 </DropdownMenu.Item>
               );
             })}
@@ -132,6 +151,11 @@ export function UserMenu({ shell }: UserMenuProps) {
               <span className="size-3 rounded-full bg-background" />
             </span>
           </DropdownMenu.CheckboxItem>
+          {themeSaveError ? (
+            <p className="px-2 py-1 text-xs text-destructive" role="alert">
+              {themeSaveError}
+            </p>
+          ) : null}
 
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
           <MenuLogout />

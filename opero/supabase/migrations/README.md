@@ -29,6 +29,10 @@ Sprint 2 Priority 2 files below were **applied manually in the Supabase SQL Edit
 17. `20261228000107_remove_workspace_member.sql` (Task 2.7)
 18. `20261228000108_align_last_workspace_preference_locking.sql` (Priority 2 concurrency)
 
+Sprint 2 Priority 8 file below was applied manually in the Supabase SQL Editor on 29 December 2026, as reported by the user. Targeted path-authorization retest passed after application. Do not re-apply this file to the same database. Previously applied SQL files were not changed.
+
+19. `20261229000101_constrain_owned_image_paths.sql` (Priority 8 avatar_path and logo_path ownership CHECK constraints)
+
 Do not apply these scripts from the Next.js app or with the service-role key from client code.
 
 ## `auth_provider` semantics (Task 6.6)

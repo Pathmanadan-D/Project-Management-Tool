@@ -30,12 +30,13 @@ export function isProtectedPath(pathname: string): boolean {
  * Guest-only authentication pages.
  *
  * Authenticated users are redirected to `/dashboard`.
- * Recovery, verification, and callback routes are intentionally excluded.
+ * Forgot-password is intentionally excluded so signed-in users can start
+ * the existing recovery flow. Recovery grants and token verification remain required.
+ * Verification and callback routes are also excluded.
  */
 export const GUEST_ONLY_ROUTE_PREFIXES = [
   "/login",
   "/register",
-  "/forgot-password",
 ] as const;
 
 export function isGuestOnlyPath(pathname: string): boolean {
