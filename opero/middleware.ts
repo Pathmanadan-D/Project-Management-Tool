@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { INVITATIONS_PATH } from "@/constants/invitations";
 import { isGuestOnlyPath, isProtectedPath } from "@/lib/auth/protected-routes";
 import {
   DEFAULT_RETURN_DESTINATION,
@@ -105,7 +106,11 @@ export async function middleware(request: NextRequest) {
     dashboardUrl.pathname =
       pathname === "/login" && destinations.length === 1
         ? getSafeReturnDestination(destinations[0])
-        : DEFAULT_RETURN_DESTINATION;
+        : pathname === "/register" &&
+            destinations.length === 1 &&
+            destinations[0] === INVITATIONS_PATH
+          ? INVITATIONS_PATH
+          : DEFAULT_RETURN_DESTINATION;
     dashboardUrl.search = "";
     return copySessionState(
       session.response,

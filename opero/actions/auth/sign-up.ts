@@ -1,5 +1,6 @@
 "use server";
 
+import { bindInvitationContinuation, isInvitationDestination } from "@/lib/auth/invitation-continuation";
 import { getSafeAuthErrorLog } from "@/lib/auth/safe-auth-error-log";
 import { establishSignupVerificationBinding } from "@/lib/auth/signup-verification";
 import { createClient } from "@/lib/supabase/server";
@@ -8,6 +9,7 @@ interface SignUpInput {
   full_name: string;
   email: string;
   password: string;
+  returnDestination?: unknown;
 }
 
 type SignUpResult =
@@ -91,6 +93,11 @@ export async function signUpAction(
         reason: binding.reason,
       });
     }
+
+    await bindInvitationContinuation(
+      "signup",
+      binding.success && isInvitationDestination(input.returnDestination)
+    );
 
     return { success: true };
   } catch (error) {

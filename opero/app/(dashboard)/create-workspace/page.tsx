@@ -1,11 +1,19 @@
+import { Suspense } from "react";
 import { LogoutButton } from "@/app/(dashboard)/dashboard/logout-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { OperoLogo } from "@/components/shared/opero-logo";
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
+import { ReceivedInvitations } from "@/features/invitations/components/received-invitations";
+import { getMyPendingInvitations } from "@/services/supabase/invitations";
 import { Card, CardContent } from "@/components/ui/card";
 import { CreateWorkspaceForm } from "@/features/workspace/components/create-workspace-form";
 import { requireWorkspaceUser } from "@/lib/supabase/auth-helpers";
 
 export const dynamic = "force-dynamic";
+
+async function SetupInvitations() {
+  return <ReceivedInvitations variant="setup" result={await getMyPendingInvitations()} />;
+}
 
 export default async function CreateWorkspacePage() {
   await requireWorkspaceUser();
@@ -20,6 +28,9 @@ export default async function CreateWorkspacePage() {
             <LogoutButton />
           </div>
         </div>
+        <Suspense fallback={<LoadingSkeleton variant="list" rows={1} label="Loading invitations" className="mb-6" />}>
+          <SetupInvitations />
+        </Suspense>
         <Card className="border-border bg-card py-6 shadow-sm">
           <CardContent className="px-4 sm:px-6">
             <div className="mb-6">

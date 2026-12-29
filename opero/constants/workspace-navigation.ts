@@ -15,6 +15,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { INVITATION_SETTINGS_ROUTE } from "@/constants/invitations";
 
 export type WorkspaceRole = "admin" | "member";
 
@@ -36,11 +37,11 @@ export const WORKSPACE_NAVIGATION = {
   reports: { label: "Reports", icon: ChartColumn, route: "reports", enabled: true },
   notifications: { label: "Notifications", icon: Bell, route: "notifications", enabled: false },
   settings: { label: "Settings", icon: Settings, route: "settings", enabled: true },
-  invite: { label: "Invite Teammates", icon: UserPlus, route: null, enabled: false, requiredRole: "admin" },
+  invite: { label: "Invite Teammates", icon: UserPlus, route: INVITATION_SETTINGS_ROUTE, enabled: true, requiredRole: "admin" },
   profile: { label: "My Profile", icon: UserRound, route: null, enabled: true },
   search: { label: "Search", icon: Search, route: null, enabled: false },
   createWorkspace: { label: "Create New Workspace", icon: Plus, route: null, enabled: true },
-  joinWorkspace: { label: "Join a Workspace / Invitations", icon: Mail, route: null, enabled: false },
+  joinWorkspace: { label: "Join a Workspace / Invitations", icon: Mail, route: null, enabled: true },
 } as const satisfies Record<string, WorkspaceNavigationItem>;
 
 export const MAIN_NAVIGATION: readonly WorkspaceNavigationItem[] = [

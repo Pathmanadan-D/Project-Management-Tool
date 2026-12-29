@@ -6,6 +6,6 @@
  */
 export type VerifyEmailUiState =
   | { status: "verifying" }
-  | { status: "success" }
+  | { status: "success"; continueToInvitations?: boolean }
   | { status: "unavailable" }
   | { status: "system-error" };

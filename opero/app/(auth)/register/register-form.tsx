@@ -21,7 +21,8 @@ import {
   PasswordStrengthBar,
 } from "@/features/auth/components/password-strength-bar";
 import { getSafeAuthErrorLog } from "@/lib/auth/safe-auth-error-log";
-import { createClient } from "@/lib/supabase/client";
+import { authPathWithContinuation, INVITATIONS_PATH } from "@/constants/invitations";
+import { startGoogleSignIn } from "@/features/auth/start-google-sign-in";
 
 interface RegisterFormValues {
   fullName: string;
@@ -235,7 +236,11 @@ function CheckInboxState({ email, onUseDifferentEmail }: CheckInboxStateProps) {
   );
 }
 
-export function RegisterForm() {
+interface RegisterFormProps {
+  continueToInvitations?: boolean;
+}
+
+export function RegisterForm({ continueToInvitations = false }: RegisterFormProps) {
   const [fullName, setFullName] = useState<string>("");
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
@@ -283,13 +288,13 @@ export function RegisterForm() {
 
     const timeoutId = window.setTimeout(() => {
       window.sessionStorage.removeItem(GOOGLE_AUTH_ERROR_STORAGE_KEY);
-      window.history.replaceState(null, "", "/register");
+      window.history.replaceState(null, "", authPathWithContinuation("/register", continueToInvitations));
     }, 0);
 
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [googleCallbackErrorLatched]);
+  }, [googleCallbackErrorLatched, continueToInvitations]);
 
   useEffect(() => {
     if (!visibleGoogleErrorToast) {
@@ -366,6 +371,7 @@ export function RegisterForm() {
         full_name: fullName,
         email,
         password,
+        ...(continueToInvitations ? { returnDestination: INVITATIONS_PATH } : {}),
       });
 
       if (!result.success) {
@@ -389,13 +395,10 @@ export function RegisterForm() {
     setIsGoogleAuthInProgress(true);
 
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`,
-        },
-      });
+      const { error } = await startGoogleSignIn(
+        `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`,
+        continueToInvitations
+      );
 
       if (error) {
         console.error("handleGoogleSignUp error:", getSafeAuthErrorLog(error));
@@ -440,7 +443,9 @@ export function RegisterForm() {
           Create your account
         </h1>
         <p className="text-sm text-muted-foreground">
-          Get started with Opero today.
+          {continueToInvitations
+            ? "Use the email address that received your invitation."
+            : "Get started with Opero today."}
         </p>
       </div>
 
@@ -642,7 +647,7 @@ export function RegisterForm() {
       <p className="text-center text-sm text-muted-foreground">
         Already have an account?{" "}
         <Link
-          href="/login"
+          href={authPathWithContinuation("/login", continueToInvitations)}
           className="font-medium text-primary hover:text-primary-hover hover:underline"
         >
           Sign In

@@ -13,6 +13,8 @@ export interface WorkspaceShellData {
   workspaceName: string;
   workspaceLogoUrl: string | null;
   role: "admin" | "member";
+  // Account-level count; null when unavailable.
+  pendingInvitationCount?: number | null;
   user: {
     name: string;
     email: string;

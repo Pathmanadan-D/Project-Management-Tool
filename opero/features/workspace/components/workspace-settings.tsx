@@ -3,13 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, LoaderCircle, Mail, Users } from "lucide-react";
+import { Building2, LoaderCircle, Users } from "lucide-react";
 import {
   useEffect,
   useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { updateWorkspaceSettingsAction } from "@/actions/workspace/update-workspace-settings";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -17,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { WORKSPACE_NAVIGATION } from "@/constants/workspace-navigation";
 import { ShellImage } from "@/features/app-shell/components/shell-image";
 import type { WorkspaceSettingsData } from "@/services/supabase/workspace-settings";
 import {
@@ -32,9 +34,10 @@ type SettingsSection = "general" | "members" | "invitations";
 interface WorkspaceSettingsProps {
   settings: WorkspaceSettingsData;
   section: SettingsSection;
+  invitations?: ReactNode;
 }
 
-export function WorkspaceSettings({ settings, section }: WorkspaceSettingsProps) {
+export function WorkspaceSettings({ settings, section, invitations }: WorkspaceSettingsProps) {
   const router = useRouter();
   const canEdit = settings.role === "admin";
   const [name, setName] = useState(settings.name);
@@ -58,7 +61,7 @@ export function WorkspaceSettings({ settings, section }: WorkspaceSettingsProps)
   const sections: { id: SettingsSection; label: string }[] = [
     { id: "general", label: "General" },
     { id: "members", label: "Members" },
-    ...(canEdit ? [{ id: "invitations" as const, label: "Invitations" }] : []),
+    ...(canEdit && WORKSPACE_NAVIGATION.invite.enabled ? [{ id: "invitations" as const, label: "Invitations" }] : []),
   ];
 
   function selectLogo(file: File | null): void {
@@ -157,13 +160,7 @@ export function WorkspaceSettings({ settings, section }: WorkspaceSettingsProps)
         />
       ) : null}
 
-      {section === "invitations" && canEdit ? (
-        <EmptyState
-          icon={Mail}
-          title="Invitations are coming soon"
-          description="Invitation management will appear here once invitation functionality is available."
-        />
-      ) : null}
+      {section === "invitations" && canEdit ? invitations : null}
 
       {section === "general" ? (
         <Card>

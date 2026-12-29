@@ -15,7 +15,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/features/auth/components/password-input";
-import { createClient } from "@/lib/supabase/client";
+import { authPathWithContinuation, INVITATIONS_PATH } from "@/constants/invitations";
+import { startGoogleSignIn } from "@/features/auth/start-google-sign-in";
 
 interface LoginFormValues {
   email: string;
@@ -99,6 +100,7 @@ interface LoginFormProps {
 
 export function LoginForm({ returnDestination }: LoginFormProps) {
   const router = useRouter();
+  const continueToInvitations = returnDestination === INVITATIONS_PATH;
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [rememberMe, setRememberMe] = useState<boolean>(false);
@@ -140,13 +142,13 @@ export function LoginForm({ returnDestination }: LoginFormProps) {
 
     const timeoutId = window.setTimeout(() => {
       window.sessionStorage.removeItem(GOOGLE_AUTH_ERROR_STORAGE_KEY);
-      window.history.replaceState(null, "", "/login");
+      window.history.replaceState(null, "", authPathWithContinuation("/login", continueToInvitations));
     }, 0);
 
     return () => {
       window.clearTimeout(timeoutId);
     };
-  }, [googleCallbackErrorLatched]);
+  }, [googleCallbackErrorLatched, continueToInvitations]);
 
   useEffect(() => {
     if (!visibleGoogleErrorToast) {
@@ -227,13 +229,10 @@ export function LoginForm({ returnDestination }: LoginFormProps) {
     setServerError(null);
 
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback?from=login`,
-        },
-      });
+      const { error } = await startGoogleSignIn(
+        `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback?from=login`,
+        continueToInvitations
+      );
 
       if (error) {
         console.error("handleGoogleSignIn error");
@@ -265,7 +264,9 @@ export function LoginForm({ returnDestination }: LoginFormProps) {
             Welcome back!
           </h1>
           <p className="text-sm text-muted-foreground">
-            Sign in to your Opero account.
+            {continueToInvitations
+              ? "Sign in with the email address that received your invitation."
+              : "Sign in to your Opero account."}
           </p>
         </div>
 
@@ -383,7 +384,7 @@ export function LoginForm({ returnDestination }: LoginFormProps) {
         <p className="text-center text-sm text-muted-foreground">
           Don&apos;t have an account?{" "}
           <Link
-            href="/register"
+            href={authPathWithContinuation("/register", continueToInvitations)}
             className="font-medium text-primary hover:text-primary-hover hover:underline"
           >
             Sign Up

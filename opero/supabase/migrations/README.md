@@ -33,6 +33,13 @@ Sprint 2 Priority 8 file below was applied manually in the Supabase SQL Editor o
 
 19. `20261229000101_constrain_owned_image_paths.sql` (Priority 8 avatar_path and logo_path ownership CHECK constraints)
 
+Sprint 2 Priority 9 files below were **applied manually in the Supabase SQL Editor** on 29 December 2026, in this order, as reported by the user. The read-only metadata check in `tasks/p915-migration-check.sql` passed for all four functions: owner `postgres`, `SECURITY DEFINER`, empty `search_path`, `EXECUTE` for `authenticated` only, and no direct invitation table writes. The file headers still say "PROPOSED" because the applied SQL was preserved unchanged. Runtime verification belongs to Task 9.15. Do not re-apply these files to the same database. Acceptance continues to use `public.accept_invitation(uuid)`.
+
+20. `20261229000201_create_workspace_invitation.sql` (Tasks 9.1 and 9.4)
+21. `20261229000202_revoke_workspace_invitation.sql` (Task 9.3)
+22. `20261229000203_get_my_pending_invitations.sql` (Task 9.7)
+23. `20261229000204_decline_workspace_invitation.sql` (Task 9.10)
+
 Do not apply these scripts from the Next.js app or with the service-role key from client code.
 
 ## `auth_provider` semantics (Task 6.6)

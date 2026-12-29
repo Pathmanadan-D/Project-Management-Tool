@@ -1,21 +1,15 @@
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { INVITATIONS_PATH } from "@/constants/invitations";
+import { WORKSPACE_NAVIGATION } from "@/constants/workspace-navigation";
 
 export function JoinWorkspaceOption() {
+  if (!WORKSPACE_NAVIGATION.joinWorkspace.enabled) return null;
   return (
     <div className="flex flex-col items-center gap-2 border-t border-border pt-5">
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className="h-10 w-full"
-        disabled
-        aria-describedby="join-workspace-availability"
-      >
-        Join Workspace
+      <Button asChild variant="outline" size="lg" className="h-10 w-full">
+        <Link href={INVITATIONS_PATH}>Join Workspace</Link>
       </Button>
-      <p id="join-workspace-availability" className="text-sm text-muted-foreground">
-        Available soon
-      </p>
     </div>
   );
 }

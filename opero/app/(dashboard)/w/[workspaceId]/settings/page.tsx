@@ -1,7 +1,12 @@
-import { ErrorState } from "@/components/shared/error-state";
+import { Suspense } from "react";
+import { AccessDenied, ErrorState } from "@/components/shared/error-state";
+import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
+import { WORKSPACE_NAVIGATION } from "@/constants/workspace-navigation";
+import { WorkspaceInvitations } from "@/features/invitations/components/workspace-invitations";
+import { getWorkspaceInvitations } from "@/services/supabase/invitations";
 import { WorkspaceSettings } from "@/features/workspace/components/workspace-settings";
 import { getWorkspaceSettings } from "@/services/supabase/workspace-settings";
-import { requireWorkspaceAccess } from "@/services/supabase/workspaces";
+import { requireWorkspaceAccess, type WorkspaceContext } from "@/services/supabase/workspaces";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +20,14 @@ function resolveSection(
   role: "admin" | "member"
 ): "general" | "members" | "invitations" {
   if (requested === "members") return "members";
-  if (requested === "invitations" && role === "admin") return "invitations";
+  if (requested === "invitations" && role === "admin" && WORKSPACE_NAVIGATION.invite.enabled) return "invitations";
   return "general";
+}
+
+async function InvitationsSection({ workspace }: { workspace: WorkspaceContext }) {
+  return (
+    <WorkspaceInvitations workspaceId={workspace.workspaceId} result={await getWorkspaceInvitations(workspace)} />
+  );
 }
 
 export default async function WorkspaceSettingsPage({
@@ -26,6 +37,7 @@ export default async function WorkspaceSettingsPage({
   const { workspaceId } = await params;
   const { section } = await searchParams;
   const workspace = await requireWorkspaceAccess(workspaceId);
+  if (section === "invitations" && workspace.role !== "admin") return <AccessDenied />;
   const settings = await getWorkspaceSettings(workspace);
 
   if (!settings.success) {
@@ -40,11 +52,20 @@ export default async function WorkspaceSettingsPage({
     );
   }
 
+  const activeSection = resolveSection(section, workspace.role);
+
   return (
     <div className="min-h-full bg-secondary p-4 text-foreground sm:p-6 lg:p-8">
       <WorkspaceSettings
         settings={settings.data}
-        section={resolveSection(section, workspace.role)}
+        section={activeSection}
+        invitations={
+          activeSection === "invitations" ? (
+            <Suspense fallback={<LoadingSkeleton variant="list" label="Loading invitations" />}>
+              <InvitationsSection workspace={workspace} />
+            </Suspense>
+          ) : null
+        }
       />
     </div>
   );

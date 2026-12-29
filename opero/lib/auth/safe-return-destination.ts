@@ -8,6 +8,7 @@ const ALLOWED_CHARACTERS = /^\/[A-Za-z0-9/-]*$/;
 const STATIC_DESTINATIONS: readonly string[] = [
   "/dashboard",
   "/create-workspace",
+  "/invitations",
   "/settings/profile",
 ];
 const WORKSPACE_DESTINATION =

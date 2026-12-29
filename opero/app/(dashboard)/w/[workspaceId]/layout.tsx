@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { WorkspaceShell } from "@/features/app-shell/components/workspace-shell";
+import { getMyPendingInvitationCount } from "@/services/supabase/invitations";
 import { getAuthenticatedWorkspaceList } from "@/services/supabase/workspace-list";
 import { getWorkspaceShellData } from "@/services/supabase/workspace-shell";
 import { requireWorkspaceAccess } from "@/services/supabase/workspaces";
@@ -19,10 +20,11 @@ export default async function WorkspaceLayout({
 }: WorkspaceLayoutProps) {
   const { workspaceId } = await params;
   const workspace = await requireWorkspaceAccess(workspaceId);
-  const [shell, cookieStore, workspaceList] = await Promise.all([
+  const [shell, cookieStore, workspaceList, pendingInvitationCount] = await Promise.all([
     getWorkspaceShellData(workspace),
     cookies(),
     getAuthenticatedWorkspaceList(),
+    getMyPendingInvitationCount(),
   ]);
 
   if (workspaceList.status === "unauthenticated") {
@@ -44,7 +46,7 @@ export default async function WorkspaceLayout({
     <Suspense fallback={null}>
       <WorkspaceShell
         key={workspace.workspaceId}
-        shell={shell}
+        shell={{ ...shell, pendingInvitationCount }}
         workspaceList={workspaceList}
         initialCollapsed={cookieStore.get("opero-sidebar-collapsed")?.value === "true"}
       >

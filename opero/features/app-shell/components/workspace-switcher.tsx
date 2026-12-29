@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { DropdownMenu, Tooltip } from "radix-ui";
+import { getInvitationCountAction } from "@/actions/invitations/invitation-actions";
 import { listWorkspacesAction } from "@/actions/workspace/list-workspaces";
 import { switchWorkspaceAction } from "@/actions/workspace/switch-workspace";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { INVITATIONS_PATH } from "@/constants/invitations";
 import {
   UNAVAILABLE_HINT,
   WORKSPACE_NAVIGATION,
@@ -48,6 +50,14 @@ export function WorkspaceSwitcher({
   const listRequestId = useRef<number>(0);
   const switchRequestId = useRef<number>(0);
   const mounted = useRef<boolean>(true);
+  const [invitationCount, setInvitationCount] = useState<number | null>(shell.pendingInvitationCount ?? null);
+  const [countSource, setCountSource] = useState(shell);
+  const countRequestId = useRef<number>(0);
+
+  if (countSource !== shell) {
+    setCountSource(shell);
+    setInvitationCount(shell.pendingInvitationCount ?? null);
+  }
   const contextId = useRef<string>(shell.workspaceId);
 
   if (listSource !== workspaceList) {
@@ -183,6 +193,29 @@ export function WorkspaceSwitcher({
     }
   }
 
+  async function refreshInvitationCount(): Promise<void> {
+    const requestId = ++countRequestId.current;
+    let count: number | null = null;
+    try {
+      count = await getInvitationCountAction();
+    } catch {
+      count = null;
+    }
+    if (mounted.current && requestId === countRequestId.current) setInvitationCount(count);
+  }
+
+  function handleOpenChange(next: boolean): void {
+    setOpen(next);
+    if (next && WORKSPACE_NAVIGATION.joinWorkspace.enabled) void refreshInvitationCount();
+  }
+
+  function openInvitations(): void {
+    if (!WORKSPACE_NAVIGATION.joinWorkspace.enabled) return;
+    setOpen(false);
+    onNavigate?.();
+    router.push(INVITATIONS_PATH);
+  }
+
   function openCreateWorkspace(): void {
     setOpen(false);
     onNavigate?.();
@@ -225,7 +258,7 @@ export function WorkspaceSwitcher({
       data-slot="workspace-switcher-placeholder"
       className={cn("border-b border-sidebar-border p-3", collapsed && "px-2")}
     >
-      <DropdownMenu.Root open={open} onOpenChange={setOpen} modal={!inDrawer}>
+      <DropdownMenu.Root open={open} onOpenChange={handleOpenChange} modal={!inDrawer}>
         {collapsed ? (
           <Tooltip.Root>
             <DropdownMenu.Trigger asChild>
@@ -336,11 +369,12 @@ export function WorkspaceSwitcher({
             ) : null}
 
             <DropdownMenu.Item
-              disabled={!WORKSPACE_NAVIGATION.joinWorkspace.enabled}
+              disabled={!WORKSPACE_NAVIGATION.joinWorkspace.enabled || switching}
               className={itemClass}
               aria-disabled={!WORKSPACE_NAVIGATION.joinWorkspace.enabled}
               onSelect={(event) => {
                 event.preventDefault();
+                openInvitations();
               }}
             >
               <WORKSPACE_NAVIGATION.joinWorkspace.icon
@@ -352,7 +386,17 @@ export function WorkspaceSwitcher({
               </span>
               {!WORKSPACE_NAVIGATION.joinWorkspace.enabled ? (
                 <span className="shrink-0 text-xs text-muted-foreground">{UNAVAILABLE_HINT}</span>
-              ) : null}
+              ) : invitationCount === null ? (
+                <span className="shrink-0 text-xs text-muted-foreground" title="Invitation count unavailable">
+                  <span aria-hidden="true">—</span>
+                  <span className="sr-only">Invitation count unavailable</span>
+                </span>
+              ) : (
+                <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                  {invitationCount}
+                  <span className="sr-only"> pending</span>
+                </span>
+              )}
             </DropdownMenu.Item>
 
             {error ? (
