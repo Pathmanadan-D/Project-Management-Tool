@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { WorkspaceAccessBoundary } from "@/features/app-shell/components/workspace-access-loss";
 import { WorkspaceShell } from "@/features/app-shell/components/workspace-shell";
+import { NotificationProvider } from "@/features/notifications/components/notification-provider";
+import { getUnreadNotificationCount } from "@/services/supabase/notifications";
 import { getMyPendingInvitationCount } from "@/services/supabase/invitations";
 import { getAuthenticatedWorkspaceList } from "@/services/supabase/workspace-list";
 import { getWorkspaceShellData } from "@/services/supabase/workspace-shell";
@@ -21,6 +23,8 @@ export default async function WorkspaceLayout({
 }: WorkspaceLayoutProps) {
   const { workspaceId } = await params;
   const workspace = await requireWorkspaceAccess(workspaceId);
+  // Streamed so the shell does not wait for the unread count.
+  const notificationCount = getUnreadNotificationCount(workspace);
   const [shell, cookieStore, workspaceList, pendingInvitationCount] = await Promise.all([
     getWorkspaceShellData(workspace),
     cookies(),
@@ -46,13 +50,20 @@ export default async function WorkspaceLayout({
   return (
     <Suspense fallback={null}>
       <WorkspaceAccessBoundary key={workspace.workspaceId} workspaceId={workspace.workspaceId}>
-        <WorkspaceShell
-          shell={{ ...shell, pendingInvitationCount }}
-          workspaceList={workspaceList}
-          initialCollapsed={cookieStore.get("opero-sidebar-collapsed")?.value === "true"}
+        <NotificationProvider
+          key={`${workspace.workspaceId}:${workspace.userId}`}
+          workspaceId={workspace.workspaceId}
+          recipientId={workspace.userId}
+          initialCount={notificationCount}
         >
-          {children}
-        </WorkspaceShell>
+          <WorkspaceShell
+            shell={{ ...shell, pendingInvitationCount }}
+            workspaceList={workspaceList}
+            initialCollapsed={cookieStore.get("opero-sidebar-collapsed")?.value === "true"}
+          >
+            {children}
+          </WorkspaceShell>
+        </NotificationProvider>
       </WorkspaceAccessBoundary>
     </Suspense>
   );

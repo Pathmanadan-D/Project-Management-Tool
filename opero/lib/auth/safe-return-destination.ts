@@ -12,7 +12,7 @@ const STATIC_DESTINATIONS: readonly string[] = [
   "/settings/profile",
 ];
 const WORKSPACE_DESTINATION =
-  /^\/w\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(dashboard|projects|my-tasks|calendar|sprints|time-tracking|reports|settings)$/i;
+  /^\/w\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(dashboard|projects|my-tasks|calendar|sprints|time-tracking|reports|notifications|settings)$/i;
 
 export function getSafeReturnDestination(destination: unknown): string {
   if (

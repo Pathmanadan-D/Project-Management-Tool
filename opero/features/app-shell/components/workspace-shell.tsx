@@ -23,6 +23,8 @@ import { UserMenu } from "@/features/app-shell/components/user-menu";
 import { WorkspaceBreadcrumb } from "@/features/app-shell/components/workspace-breadcrumb";
 import { WorkspaceSidebar } from "@/features/app-shell/components/workspace-sidebar";
 import { useSidebar } from "@/features/app-shell/hooks/use-sidebar";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
+import { useSuspendNotifications } from "@/features/notifications/components/notification-provider";
 import { cn } from "@/lib/utils";
 import type { AuthenticatedWorkspaceListResult } from "@/services/supabase/workspace-list";
 import type { WorkspaceShellData } from "@/services/supabase/workspace-shell";
@@ -44,7 +46,12 @@ export function WorkspaceShell({
   const searchParams = useSearchParams();
   const { collapsed, toggle, viewport } = useSidebar(initialCollapsed);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
-  const [switching, setSwitching] = useState<boolean>(false);
+  const [switching, setSwitchingState] = useState<boolean>(false);
+  const suspendNotifications = useSuspendNotifications();
+  function setSwitching(next: boolean): void {
+    setSwitchingState(next);
+    suspendNotifications?.(next);
+  }
   const preferenceNotice = searchParams.get("preference") === "unsaved";
   const [drawerLocation, setDrawerLocation] = useState<string>(
     `${pathname}:${viewport}`,
@@ -165,16 +172,20 @@ export function WorkspaceShell({
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2 md:flex-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-lg"
-              disabled={WORKSPACE_NAVIGATION.notifications.enabled === false}
-              aria-label={`Notifications — ${UNAVAILABLE_HINT}`}
-              title={`Notifications — ${UNAVAILABLE_HINT}`}
-            >
-              <BellIcon aria-hidden="true" />
-            </Button>
+            {WORKSPACE_NAVIGATION.notifications.enabled ? (
+              <NotificationBell />
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                disabled
+                aria-label={`Notifications — ${UNAVAILABLE_HINT}`}
+                title={`Notifications — ${UNAVAILABLE_HINT}`}
+              >
+                <BellIcon aria-hidden="true" />
+              </Button>
+            )}
             <UserMenu shell={shell} />
           </div>
         </header>

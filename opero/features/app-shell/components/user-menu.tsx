@@ -14,6 +14,7 @@ import {
   workspaceRoute,
   type WorkspaceNavigationItem,
 } from "@/constants/workspace-navigation";
+import { useSuspendNotifications } from "@/features/notifications/components/notification-provider";
 import { ShellImage } from "@/features/app-shell/components/shell-image";
 import { RoleBadge } from "@/features/app-shell/components/workspace-sidebar";
 import type { WorkspaceShellData } from "@/services/supabase/workspace-shell";
@@ -30,7 +31,7 @@ function subscribe(): () => void {
 }
 
 function MenuLogout() {
-  const { handleLogout, isSubmitting, error } = useLogout();
+  const { handleLogout, isSubmitting, error } = useLogout(useSuspendNotifications());
   return (
     <>
       <DropdownMenu.Item

@@ -36,7 +36,7 @@ export const WORKSPACE_NAVIGATION = {
   sprints: { label: "Sprints", icon: Zap, route: "sprints", enabled: true },
   timeTracking: { label: "Time Tracking", icon: Clock, route: "time-tracking", enabled: true },
   reports: { label: "Reports", icon: ChartColumn, route: "reports", enabled: true },
-  notifications: { label: "Notifications", icon: Bell, route: "notifications", enabled: false },
+  notifications: { label: "Notifications", icon: Bell, route: "notifications", enabled: true },
   settings: { label: "Settings", icon: Settings, route: "settings", enabled: true },
   members: { label: "Members", icon: Users, route: "settings?section=members", enabled: true },
   invite: { label: "Invite Teammates", icon: UserPlus, route: INVITATION_SETTINGS_ROUTE, enabled: true, requiredRole: "admin" },
