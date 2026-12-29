@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { forgetWorkspaceOutsideRoute } from "@/features/app-shell/components/workspace-access-loss";
 
 export const AuthorizedDashboardContext = createContext<string | null>(null);
 
@@ -14,6 +15,7 @@ export function NavigationTracker() {
   const pathname = usePathname();
 
   useEffect(() => {
+    forgetWorkspaceOutsideRoute(pathname);
     if (currentPath === pathname) return;
     if (currentPath !== null) {
       previousInternalPath =

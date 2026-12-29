@@ -35,9 +35,10 @@ interface WorkspaceSettingsProps {
   settings: WorkspaceSettingsData;
   section: SettingsSection;
   invitations?: ReactNode;
+  members?: ReactNode;
 }
 
-export function WorkspaceSettings({ settings, section, invitations }: WorkspaceSettingsProps) {
+export function WorkspaceSettings({ settings, section, invitations, members }: WorkspaceSettingsProps) {
   const router = useRouter();
   const canEdit = settings.role === "admin";
   const [name, setName] = useState(settings.name);
@@ -110,7 +111,8 @@ export function WorkspaceSettings({ settings, section, invitations }: WorkspaceS
       if (!result.success) {
         setFormError(result.error);
         if (result.fieldErrors) setErrors(result.fieldErrors);
-        if (result.savedText) router.refresh();
+        // A rejection may mean the viewer's role or membership changed.
+        if (result.savedText || result.code === "forbidden") router.refresh();
         return;
       }
 
@@ -152,7 +154,9 @@ export function WorkspaceSettings({ settings, section, invitations }: WorkspaceS
         ))}
       </nav>
 
-      {section === "members" ? (
+      {section === "members" && WORKSPACE_NAVIGATION.members.enabled ? members : null}
+
+      {section === "members" && !WORKSPACE_NAVIGATION.members.enabled ? (
         <EmptyState
           icon={Users}
           title="Members management is coming soon"

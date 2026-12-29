@@ -15,6 +15,7 @@ import {
   WORKSPACE_NAVIGATION,
 } from "@/constants/workspace-navigation";
 import { ShellImage } from "@/features/app-shell/components/shell-image";
+import { useWorkspaceAccessLoss } from "@/features/app-shell/components/workspace-access-loss";
 import { cn } from "@/lib/utils";
 import type { AuthenticatedWorkspaceListResult } from "@/services/supabase/workspace-list";
 import type { WorkspaceShellData } from "@/services/supabase/workspace-shell";
@@ -40,6 +41,7 @@ export function WorkspaceSwitcher({
   onSwitchingChange,
 }: WorkspaceSwitcherProps) {
   const router = useRouter();
+  const reportAccessLoss = useWorkspaceAccessLoss();
   const [open, setOpen] = useState<boolean>(false);
   const [listResult, setListResult] = useState<AuthenticatedWorkspaceListResult>(workspaceList);
   const [listSource, setListSource] = useState<AuthenticatedWorkspaceListResult>(workspaceList);
@@ -95,7 +97,8 @@ export function WorkspaceSwitcher({
       return result;
     }
     if (result.status === "empty") {
-      router.replace("/dashboard");
+      if (reportAccessLoss) reportAccessLoss();
+      else router.replace("/dashboard");
       return result;
     }
     setListResult(result);
@@ -121,7 +124,8 @@ export function WorkspaceSwitcher({
         (workspace) => workspace.workspaceId === shell.workspaceId
       );
       if (!stillAuthorized) {
-        router.replace("/dashboard");
+        if (reportAccessLoss) reportAccessLoss();
+        else router.replace("/dashboard");
         return;
       }
     }

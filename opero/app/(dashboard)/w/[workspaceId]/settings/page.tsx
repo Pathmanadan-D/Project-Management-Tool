@@ -4,6 +4,9 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { WORKSPACE_NAVIGATION } from "@/constants/workspace-navigation";
 import { WorkspaceInvitations } from "@/features/invitations/components/workspace-invitations";
 import { getWorkspaceInvitations } from "@/services/supabase/invitations";
+import { WorkspaceAccessLost } from "@/features/app-shell/components/workspace-access-loss";
+import { WorkspaceMembers } from "@/features/workspace/components/workspace-members";
+import { getMemberDirectory } from "@/services/supabase/workspace-members";
 import { WorkspaceSettings } from "@/features/workspace/components/workspace-settings";
 import { getWorkspaceSettings } from "@/services/supabase/workspace-settings";
 import { requireWorkspaceAccess, type WorkspaceContext } from "@/services/supabase/workspaces";
@@ -28,6 +31,12 @@ async function InvitationsSection({ workspace }: { workspace: WorkspaceContext }
   return (
     <WorkspaceInvitations workspaceId={workspace.workspaceId} result={await getWorkspaceInvitations(workspace)} />
   );
+}
+
+async function MembersSection({ workspace }: { workspace: WorkspaceContext }) {
+  const result = await getMemberDirectory(workspace);
+  if (!result.success && result.code === "access_lost") return <WorkspaceAccessLost />;
+  return <WorkspaceMembers key={workspace.workspaceId} result={result} />;
 }
 
 export default async function WorkspaceSettingsPage({
@@ -59,6 +68,13 @@ export default async function WorkspaceSettingsPage({
       <WorkspaceSettings
         settings={settings.data}
         section={activeSection}
+        members={
+          activeSection === "members" && WORKSPACE_NAVIGATION.members.enabled ? (
+            <Suspense fallback={<LoadingSkeleton variant="list" label="Loading members" />}>
+              <MembersSection workspace={workspace} />
+            </Suspense>
+          ) : null
+        }
         invitations={
           activeSection === "invitations" ? (
             <Suspense fallback={<LoadingSkeleton variant="list" label="Loading invitations" />}>
