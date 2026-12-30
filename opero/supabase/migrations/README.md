@@ -42,6 +42,125 @@ Sprint 2 Priority 9 files below were **applied manually in the Supabase SQL Edit
 
 Do not apply these scripts from the Next.js app or with the service-role key from client code.
 
+## Priority 14 handover inventory — 30 December 2026
+
+This section documents the live Sprint 2 database as handed over. It does not rename, edit or re-apply any migration SQL file. File headers that still say `PROPOSED` were left unchanged after manual application.
+
+### How application status was established
+
+Every repository migration listed above was applied manually in the Supabase SQL Editor. The live project has no formal migration history table: Priority 14 verification recorded `supabase_migrations.schema_migrations` as absent. Applied status therefore comes from:
+
+- recorded manual SQL Editor runs and later read-only catalog or runtime checks
+- Priority 14 targeted configuration-drift checks 14–19, which passed on 30 December 2026
+- the absence of pending repository files
+
+Those checks are not complete schema equivalence and are not a fresh-environment replay. A successful privileged catalog query does not prove RLS for application users. Priority 14 live tests used authenticated sessions for isolation.
+
+No repository migration is pending. No Sprint 2 migration was added after Priority 9.
+
+### Manually established Sprint 1 baseline
+
+Sprint 1 database objects were created in the Supabase SQL Editor during Sprint 1 Tasks 2.4–2.9, before this folder’s follow-up files. That original baseline includes Auth, `public.profiles`, `public.handle_new_user()`, profile RLS and the original profile triggers. Those original Sprint 1 creation scripts are not all stored in this folder.
+
+The four Sprint 1 follow-up files in this folder were then applied manually, in the order listed at the top of this README. Together they form the Sprint 1 baseline that Sprint 2 files depend on.
+
+Do not treat the absence of a CLI history table as evidence that the baseline is missing. Do not recreate Sprint 1 objects from memory.
+
+### Repository inventory
+
+| Order | File | Sprint | Purpose | Prerequisites | Main objects |
+|---|---|---|---|---|---|
+| 1 | `20260315_add_profiles_auth_provider.sql` | 1 / Task 6.6 | `profiles.auth_provider` snapshot and write-protect trigger | Live Sprint 1 `profiles` and `handle_new_user()` | Column, trigger `protect_profiles_auth_provider` |
+| 2 | `20260317_add_password_recovery_grants.sql` | 1 / Task 7.4 prep | Single-use recovery grants | File 1 | Table `password_recovery_grants`; create/consume/cleanup RPCs; type `recovery_grant_consume_result` |
+| 3 | `20260318_add_inspect_password_recovery_grant.sql` | 1 / Task 7.4E | Read-only recovery-grant inspection | File 2 | `inspect_password_recovery_grant` |
+| 4 | `20261221_restrict_profiles_privileges.sql` | 1 / Task 10.6 Stage A | Least-privilege `profiles` grants | Files 1–3 | Privilege changes only |
+| 5 | `20261227_extend_profiles_sprint2.sql` | 2 / Task 1.3 | `display_name`, `avatar_path`, `theme`, `last_workspace_id` | File 4 | Profile columns and theme check |
+| 6 | `20261227_create_workspace_foundation_tables.sql` | 2 / Tasks 1.4–1.8 | Workspace tables, FKs, owner invariants | File 5 | `workspaces`, `workspace_members`, `invitations`, `notifications`, `workspace_onboarding` |
+| 7 | `20261227_create_workspace_auth_helpers.sql` | 2 / Task 1.10 | Session-scoped helpers | File 6 | `is_workspace_member`, `is_workspace_admin`, `is_workspace_owner`, `current_verified_email` |
+| 8 | `20261227_secure_workspace_rls.sql` | 2 / Tasks 1.11–1.13 | Non-recursive RLS and privilege lock-down | File 7 | Workspace, member, invitation, notification and onboarding policies |
+| 9 | `20261227_secure_profile_directory_access.sql` | 2 / Task 1.14 | Directory RPC and safe profile writes | File 8 | `get_workspace_member_directory`, `set_last_workspace_id` |
+| 10 | `20261227_create_private_storage.sql` | 2 / Task 1.15 | Private avatar and logo buckets | File 7 | Schema `private`, Storage helpers and policies |
+| 11 | `20261228000101_create_workspace.sql` | 2 / Task 2.1 | Atomic workspace creation | Files 5–10 | `create_workspace` |
+| 12 | `20261228000102_create_internal_notification.sql` | 2 / Task 2.2 | Internal notification insert | File 11 | `private.create_notification` |
+| 13 | `20261228000103_accept_invitation.sql` | 2 / Task 2.3 | Atomic invitation acceptance | File 12 | `accept_invitation` |
+| 14 | `20261228000104_add_invitation_accepted_notification.sql` | 2 / Task 2.4 | Accept plus `invitation_accepted` notification | File 13 | Replaces `accept_invitation` |
+| 15 | `20261228000105_change_workspace_member_role.sql` | 2 / Task 2.5 | Atomic role change | File 14 | `change_workspace_member_role` |
+| 16 | `20261228000106_add_role_changed_notification.sql` | 2 / Task 2.6 | Role change plus `role_changed` notification | File 15 | Replaces `change_workspace_member_role` |
+| 17 | `20261228000107_remove_workspace_member.sql` | 2 / Task 2.7 | Atomic member removal | File 16 | `remove_workspace_member` |
+| 18 | `20261228000108_align_last_workspace_preference_locking.sql` | 2 / Priority 2 | Preference lock aligned with removal | File 17 | Replaces `set_last_workspace_id` |
+| 19 | `20261229000101_constrain_owned_image_paths.sql` | 2 / Priority 8 | Owner-folder CHECK on image paths | Files 5–6 | `profiles.avatar_path` and `workspaces.logo_path` constraints |
+| 20 | `20261229000201_create_workspace_invitation.sql` | 2 / Tasks 9.1, 9.4 | Invitation create and expiry handling | File 14 | `create_workspace_invitation` |
+| 21 | `20261229000202_revoke_workspace_invitation.sql` | 2 / Task 9.3 | Admin invitation revoke | File 20 | `revoke_workspace_invitation` |
+| 22 | `20261229000203_get_my_pending_invitations.sql` | 2 / Task 9.7 | Invitee pending-invitation read | File 21 | `get_my_pending_invitations` |
+| 23 | `20261229000204_decline_workspace_invitation.sql` | 2 / Task 9.10 | Verified invitee decline | File 22 | `decline_workspace_invitation` |
+
+Priorities 3–7 and 10–13 added no migrations.
+
+### Manual setup besides SQL
+
+Dashboard-managed configuration, not created by these files:
+
+- Authentication providers, email confirmation, Site URL and Redirect URLs
+- Google OAuth client configuration
+- Environment variable names only: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SITE_URL`, `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAILJS_PUBLIC_KEY`, `EMAILJS_PRIVATE_KEY`
+- EmailJS service, invitation template and server-side sending, documented in `services/email/README.md`
+- Keep schema `private` off the API exposed-schema list
+- Buckets `avatars` and `workspace-logos` are created by file 10 as private buckets, 2 MB, JPEG/PNG/WebP. Do not create duplicates in the Dashboard if file 10 already ran
+
+Do not put secret values in documentation. Do not apply SQL from the Next.js app.
+
+### Verification after setup
+
+1. Confirm the 23 files were applied in the order above, or that a later live inspection shows the objects already exist.
+2. Run the Sprint 1 read-only checks in this README for files 1–4 if those objects are in doubt.
+3. Confirm workspace tables, helpers, RLS, atomic functions and invitation functions exist, with `EXECUTE` for `authenticated` and not for `anon`.
+4. Confirm both Storage buckets are private, with the expected size and MIME limits.
+5. Confirm `private` is not exposed through the API.
+6. Sign in with a test account and confirm login, workspace entry and one authorized dashboard load.
+
+A fresh isolated database has not been replayed from these files. Do not claim that this handover reproduced a new environment.
+
+### Rollback considerations
+
+Do not drop workspace tables as a blanket rollback. Later files depend on earlier ones. Prefer a corrective forward migration after a backup.
+
+| Files | Rollback character | Data-loss risk |
+|---|---|---|
+| 1–4 | Documented in the Sprint 1 sections above, only before dependent app use | Recovery grants and profile grants |
+| 5 | Dropping added profile columns loses Sprint 2 profile data | High |
+| 6 | Dropping workspace tables deletes memberships, invitations, notifications and onboarding | Destructive |
+| 7–10 | Removing helpers, policies or Storage rules breaks authorization | High; not a data-only undo |
+| 11–18 | Dropping or replacing functions breaks create, accept, role, remove and preference flows | High |
+| 19 | Dropping CHECK constraints removes path ownership enforcement | Medium |
+| 20–23 | Dropping invitation functions breaks invite, revoke, list and decline | High |
+
+No rollback SQL was executed for this handover.
+
+### Drift recorded at Priority 14 close
+
+Priority 14 verification on 30 December 2026, after live and manual tests and before fixture cleanup:
+
+- Checks 14–19 passed: required tables have RLS; listed Sprint 2 functions exist and are configured as expected; listed policies exist; unexpected policies and direct write privileges were not found; both private buckets have the expected limits
+- Formal migration history table absent
+- File headers for several applied Sprint 2 scripts still say `PROPOSED`
+- Filename styles are mixed: `YYYYMMDD_name.sql` and `YYYYMMDDHHMMSS_name.sql`
+- Complete function-body equivalence with every repository file was not re-proven
+- Previously issued signed Storage URLs remain valid until expiry
+
+No drift repair was applied.
+
+### Future Supabase CLI adoption
+
+Do not rename the applied files to satisfy CLI naming. A later CLI adoption should:
+
+1. Keep the current filenames as the historical applied set
+2. Record a baseline of the live database instead of replaying files 1–23
+3. Use `YYYYMMDDHHMMSS_description.sql` for new migrations only
+4. Create `supabase_migrations.schema_migrations` only as part of an approved CLI baseline, never by guessing versions from filenames
+5. Continue to apply new SQL only after review
+
+The current project remains a manual SQL Editor workflow.
+
 ## `auth_provider` semantics (Task 6.6)
 
 `public.profiles.auth_provider` is a **provider snapshot** taken from Supabase Auth `raw_app_meta_data.provider` when the profile is created, or when this migration backfills an existing row.

@@ -39,10 +39,22 @@ export async function createAuthorizedSignedUrl(
   }
 }
 
+const GOOGLE_AVATAR_HOST = "lh3.googleusercontent.com";
+
 function resolveLegacyAvatarUrl(avatarUrl: unknown): string | null {
   const legacyAvatar = text(avatarUrl);
   try {
-    if (legacyAvatar && new URL(legacyAvatar).protocol === "https:") {
+    if (!legacyAvatar) return null;
+    const url = new URL(legacyAvatar);
+    // Signup metadata can supply avatar_url. Only the Google host already
+    // allowed by next.config.ts may be loaded in another member's browser.
+    if (
+      url.protocol === "https:" &&
+      url.hostname === GOOGLE_AVATAR_HOST &&
+      !url.username &&
+      !url.password &&
+      (url.port === "" || url.port === "443")
+    ) {
       return legacyAvatar;
     }
   } catch {
