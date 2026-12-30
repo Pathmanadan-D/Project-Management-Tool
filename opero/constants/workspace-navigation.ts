@@ -41,7 +41,7 @@ export const WORKSPACE_NAVIGATION = {
   members: { label: "Members", icon: Users, route: "settings?section=members", enabled: true },
   invite: { label: "Invite Teammates", icon: UserPlus, route: INVITATION_SETTINGS_ROUTE, enabled: true, requiredRole: "admin" },
   profile: { label: "My Profile", icon: UserRound, route: null, enabled: true },
-  search: { label: "Search", icon: Search, route: null, enabled: false },
+  search: { label: "Search", icon: Search, route: null, enabled: true },
   createWorkspace: { label: "Create New Workspace", icon: Plus, route: null, enabled: true },
   joinWorkspace: { label: "Join a Workspace / Invitations", icon: Mail, route: null, enabled: true },
 } as const satisfies Record<string, WorkspaceNavigationItem>;

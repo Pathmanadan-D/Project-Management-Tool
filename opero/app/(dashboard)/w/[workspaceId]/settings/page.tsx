@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AccessDenied, ErrorState } from "@/components/shared/error-state";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { WORKSPACE_NAVIGATION } from "@/constants/workspace-navigation";
+import { CommandVisit } from "@/features/command-palette/components/command-visit";
 import { WorkspaceInvitations } from "@/features/invitations/components/workspace-invitations";
 import { getWorkspaceInvitations } from "@/services/supabase/invitations";
 import { WorkspaceAccessLost } from "@/features/app-shell/components/workspace-access-loss";
@@ -65,6 +66,9 @@ export default async function WorkspaceSettingsPage({
 
   return (
     <div className="min-h-full bg-secondary p-4 text-foreground sm:p-6 lg:p-8">
+      {activeSection === "general" ? (
+        <CommandVisit userId={workspace.userId} workspaceId={workspace.workspaceId} destination="settings" />
+      ) : null}
       <WorkspaceSettings
         settings={settings.data}
         section={activeSection}

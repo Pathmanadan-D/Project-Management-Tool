@@ -24,7 +24,12 @@ import { WorkspaceBreadcrumb } from "@/features/app-shell/components/workspace-b
 import { WorkspaceSidebar } from "@/features/app-shell/components/workspace-sidebar";
 import { useSidebar } from "@/features/app-shell/hooks/use-sidebar";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
-import { useSuspendNotifications } from "@/features/notifications/components/notification-provider";
+import {
+  CommandPaletteNotice,
+  CommandPaletteProvider,
+  CommandPaletteTrigger,
+} from "@/features/command-palette/components/command-palette";
+import { useNotifications, useSuspendNotifications } from "@/features/notifications/components/notification-provider";
 import { cn } from "@/lib/utils";
 import type { AuthenticatedWorkspaceListResult } from "@/services/supabase/workspace-list";
 import type { WorkspaceShellData } from "@/services/supabase/workspace-shell";
@@ -48,6 +53,8 @@ export function WorkspaceShell({
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [switching, setSwitchingState] = useState<boolean>(false);
   const suspendNotifications = useSuspendNotifications();
+  // Server-authorized account for this shell; cleared on logout, switching or lost access.
+  const { scope, cleared } = useNotifications();
   function setSwitching(next: boolean): void {
     setSwitchingState(next);
     suspendNotifications?.(next);
@@ -71,6 +78,15 @@ export function WorkspaceShell({
     <AuthorizedDashboardContext.Provider
       value={workspaceRoute(shell.workspaceId, "dashboard")}
     >
+      <CommandPaletteProvider
+        key={`${scope.recipientId}:${shell.workspaceId}`}
+        userId={scope.recipientId}
+        workspaceId={shell.workspaceId}
+        role={shell.role}
+        disabled={switching || cleared || scope.workspaceId !== shell.workspaceId}
+        mobile={viewport === "mobile"}
+        onBeforeNavigate={() => setDrawerOpen(false)}
+      >
       <div className="min-h-screen bg-secondary text-foreground">
         <a
           href="#workspace-content"
@@ -157,6 +173,9 @@ export function WorkspaceShell({
           </div>
 
           <div className="flex shrink-0 items-center md:w-full md:max-w-xs md:shrink lg:max-w-sm">
+            {WORKSPACE_NAVIGATION.search.enabled ? (
+              <CommandPaletteTrigger mobile={viewport === "mobile"} />
+            ) : (
             <button
               type="button"
               disabled
@@ -169,6 +188,7 @@ export function WorkspaceShell({
                 Search — {UNAVAILABLE_HINT}
               </span>
             </button>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2 md:flex-1">
@@ -201,6 +221,7 @@ export function WorkspaceShell({
             pathname={pathname}
           />
           <OfflineBanner />
+          <CommandPaletteNotice />
           {preferenceNotice ? (
             <p className="border-b border-border bg-background px-4 py-3 text-sm text-muted-foreground sm:px-6" role="status">
               Your workspace preference could not be saved. You can continue using this workspace.
@@ -224,6 +245,7 @@ export function WorkspaceShell({
           </main>
         </div>
       </div>
+      </CommandPaletteProvider>
     </AuthorizedDashboardContext.Provider>
   );
 }

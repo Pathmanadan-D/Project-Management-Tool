@@ -19,8 +19,10 @@ type ThemeName = (typeof THEMES)[number];
 interface ThemeContextValue {
   theme: ThemeName;
   resolvedTheme: ThemeName;
-  setTheme: (theme: string) => void;
+  // expectedUserId binds the change to the account a view was rendered for.
+  setTheme: (theme: string, expectedUserId?: string) => void;
   themeSaveError: string | null;
+  themeSaving: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -117,41 +119,11 @@ export function ThemeProvider({
     accountTheme ?? readStoredTheme
   );
   const [themeSaveError, setThemeSaveError] = useState<string | null>(null);
+  const [themeSaving, setThemeSaving] = useState<boolean>(false);
   const persistRequestId = useRef(0);
   const accountIdRef = useRef(accountId);
 
-  const persistTheme = useCallback((nextTheme: ThemeName) => {
-    if (!accountIdRef.current) {
-      return;
-    }
-
-    const requestId = persistRequestId.current + 1;
-    persistRequestId.current = requestId;
-
-    void updateThemeAction(nextTheme).then((result) => {
-      if (requestId !== persistRequestId.current) {
-        return;
-      }
-      if (!result.success) {
-        setThemeSaveError(result.error);
-        return;
-      }
-      setThemeSaveError(null);
-    }).catch(() => {
-      if (requestId !== persistRequestId.current) {
-        return;
-      }
-      setThemeSaveError(
-        "Your theme preference could not be saved to your account. Please try again."
-      );
-    });
-  }, []);
-
-  const setTheme = useCallback((nextTheme: string) => {
-    if (!isThemeName(nextTheme)) {
-      return;
-    }
-
+  const applyTheme = useCallback((nextTheme: ThemeName) => {
     withoutTransitions(() => {
       applyThemeClass(nextTheme);
       setThemeState(nextTheme);
@@ -161,8 +133,58 @@ export function ThemeProvider({
         // Theme still applies for this page when storage is unavailable.
       }
     });
-    persistTheme(nextTheme);
-  }, [persistTheme]);
+  }, []);
+
+  const persistTheme = useCallback((nextTheme: ThemeName, previousTheme: ThemeName, expectedUserId?: string) => {
+    const accountForRequest = expectedUserId ?? accountIdRef.current;
+    if (!accountForRequest) {
+      return;
+    }
+
+    const requestId = persistRequestId.current + 1;
+    persistRequestId.current = requestId;
+    setThemeSaving(true);
+    setThemeSaveError(null);
+
+    void updateThemeAction(nextTheme, accountForRequest).then((result) => {
+      if (requestId !== persistRequestId.current) {
+        return;
+      }
+      setThemeSaving(false);
+      if (!result.success) {
+        if (result.code === "stale_account") {
+          applyTheme(previousTheme);
+          window.location.replace("/dashboard");
+          return;
+        }
+        setThemeSaveError(result.error);
+        return;
+      }
+      setThemeSaveError(null);
+    }).catch(() => {
+      if (requestId !== persistRequestId.current) {
+        return;
+      }
+      setThemeSaving(false);
+      setThemeSaveError(
+        "Your theme preference could not be saved to your account. Please try again."
+      );
+    });
+  }, [applyTheme]);
+
+  const setTheme = useCallback((nextTheme: string, expectedUserId?: string) => {
+    if (!isThemeName(nextTheme)) {
+      return;
+    }
+    if (expectedUserId && accountIdRef.current && expectedUserId !== accountIdRef.current) {
+      window.location.replace("/dashboard");
+      return;
+    }
+
+    const previousTheme: ThemeName = document.documentElement.classList.contains("dark") ? "dark" : "light";
+    applyTheme(nextTheme);
+    persistTheme(nextTheme, previousTheme, expectedUserId);
+  }, [applyTheme, persistTheme]);
 
   useEffect(() => {
     applyThemeClass(theme);
@@ -176,6 +198,7 @@ export function ThemeProvider({
     accountIdRef.current = accountId;
     persistRequestId.current += 1;
     setThemeSaveError(null);
+    setThemeSaving(false);
 
     if (accountTheme) {
       withoutTransitions(() => {
@@ -212,8 +235,9 @@ export function ThemeProvider({
       resolvedTheme: theme,
       setTheme,
       themeSaveError,
+      themeSaving,
     }),
-    [setTheme, theme, themeSaveError]
+    [setTheme, theme, themeSaveError, themeSaving]
   );
 
   const themeScript = `(${applyStoredTheme.toString()})(${JSON.stringify(STORAGE_KEY)},"light",${JSON.stringify(THEMES)},${JSON.stringify(accountTheme)})`;
@@ -233,7 +257,7 @@ export function ThemeProvider({
 
 export function useTheme(): Pick<
   ThemeContextValue,
-  "resolvedTheme" | "setTheme" | "theme" | "themeSaveError"
+  "resolvedTheme" | "setTheme" | "theme" | "themeSaveError" | "themeSaving"
 > {
   const context = useContext(ThemeContext);
 
@@ -243,6 +267,7 @@ export function useTheme(): Pick<
       resolvedTheme: "light",
       setTheme: () => {},
       themeSaveError: null,
+      themeSaving: false,
     };
   }
 

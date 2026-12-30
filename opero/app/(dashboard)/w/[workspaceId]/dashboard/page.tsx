@@ -1,4 +1,5 @@
 import { DASHBOARD_METRICS, PROJECT_PROGRESS, RECENT_ACTIVITY, TASK_OVERVIEW, UPCOMING_DEADLINES } from "@/constants/dashboard";
+import { CommandVisit } from "@/features/command-palette/components/command-visit";
 import { WorkspaceAccessLost } from "@/features/app-shell/components/workspace-access-loss";
 import { DashboardLayout, DashboardMetricGrid, DashboardSectionGrid } from "@/features/dashboard/components/dashboard-layout";
 import { DashboardOverview } from "@/features/dashboard/components/dashboard-overview";
@@ -22,6 +23,9 @@ export default async function WorkspaceDashboardPage({
 
   return (
     <DashboardLayout>
+      {dashboard.onboarding.success ? (
+        <CommandVisit userId={workspace.userId} workspaceId={workspace.workspaceId} destination="dashboard" />
+      ) : null}
       <DashboardOverview
         key={`${workspace.workspaceId}:${workspace.userId}`}
         workspaceName={workspace.workspaceName}

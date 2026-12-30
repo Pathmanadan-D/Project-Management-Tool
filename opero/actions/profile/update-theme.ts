@@ -8,17 +8,26 @@ export type UpdateThemeResult =
   | { success: true; data: { theme: "light" | "dark" } }
   | {
       success: false;
-      code: "validation" | "unauthenticated" | "failed";
+      code: "validation" | "unauthenticated" | "stale_account" | "failed";
       error: string;
     };
 
-export async function updateThemeAction(theme: unknown): Promise<UpdateThemeResult> {
+// expectedUserId is the account the page was rendered for. It never selects the target user.
+export async function updateThemeAction(theme: unknown, expectedUserId: unknown): Promise<UpdateThemeResult> {
   const authentication = await getWorkspaceActionUser();
   if (!authentication.success) {
     return {
       success: false,
       code: authentication.code,
       error: authentication.error,
+    };
+  }
+
+  if (expectedUserId !== authentication.user.id) {
+    return {
+      success: false,
+      code: "stale_account",
+      error: "Your signed-in account has changed. Reloading your dashboard.",
     };
   }
 
