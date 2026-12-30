@@ -6,6 +6,7 @@ import {
   clearEmailVerificationSuccess,
   clearEmailVerificationSystemError,
 } from "@/lib/auth/email-verification-result";
+import { clearInvitationContinuation } from "@/lib/auth/invitation-continuation";
 import { clearPasswordResetCompletion } from "@/lib/auth/password-reset-completion";
 import { clearPasswordResetExpiredView } from "@/lib/auth/password-reset-expired-view";
 import { clearRecoveryAuthorization } from "@/lib/auth/recovery-authorization";
@@ -38,6 +39,7 @@ async function clearLogoutAuthMarkers(): Promise<void> {
   await clearPasswordResetCompletion();
   await clearPasswordResetExpiredView();
   await clearSignupVerificationBinding();
+  await clearInvitationContinuation();
   await clearEmailVerificationSuccess();
   await clearEmailVerificationSystemError();
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import { OperoLogo } from "@/components/shared/opero-logo";
 
 interface LegalPageLayoutProps {
   title: string;
@@ -15,16 +15,7 @@ export function LegalPageLayout({ title, children }: LegalPageLayoutProps) {
     <div className="flex min-h-full flex-1 flex-col bg-background text-foreground">
       <header className="border-b border-border">
         <div className="mx-auto flex w-full max-w-3xl items-center px-4 py-4 sm:px-6">
-          <Link
-            href="/"
-            aria-label="Opero home"
-            className="flex items-center gap-2 rounded-md text-foreground transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
-            <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
-              O
-            </span>
-            <span className="text-lg font-semibold tracking-tight">Opero</span>
-          </Link>
+          <OperoLogo href="/" />
         </div>
       </header>
 

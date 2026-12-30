@@ -1,5 +1,6 @@
 "use server";
 
+import { bindInvitationContinuation, hasPendingInvitationContinuation } from "@/lib/auth/invitation-continuation";
 import { getSafeAuthErrorLog } from "@/lib/auth/safe-auth-error-log";
 import { establishSignupVerificationBinding } from "@/lib/auth/signup-verification";
 import { createClient } from "@/lib/supabase/server";
@@ -28,6 +29,8 @@ export async function resendSignupEmailAction(
   }
 
   try {
+    // Read before resend replaces the verifier.
+    const continueToInvitations = await hasPendingInvitationContinuation("signup");
     const supabase = await createClient();
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
 
@@ -57,6 +60,8 @@ export async function resendSignupEmailAction(
         }
       );
     }
+
+    await bindInvitationContinuation("signup", binding.success && continueToInvitations);
 
     return { success: true };
   } catch (error) {

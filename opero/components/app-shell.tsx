@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Navbar from "@/components/navbar";
+import { isProtectedPath } from "@/lib/auth/protected-routes";
 
 interface AppShellProps {
   children: ReactNode;
@@ -23,7 +24,11 @@ function isAuthRoute(pathname: string): boolean {
 }
 
 function isDashboardRoute(pathname: string): boolean {
-  return pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  return (
+    pathname === "/dashboard" ||
+    pathname.startsWith("/dashboard/") ||
+    /^\/w\/[^/]+\/dashboard\/?$/.test(pathname)
+  );
 }
 
 function isLegalRoute(pathname: string): boolean {
@@ -32,16 +37,28 @@ function isLegalRoute(pathname: string): boolean {
 
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
-  const hideNavbar = isAuthRoute(pathname) || isLegalRoute(pathname);
+  const hideNavbar =
+    isAuthRoute(pathname) ||
+    isLegalRoute(pathname) ||
+    pathname === "/create-workspace";
   const showNavbarThemeToggle = !isDashboardRoute(pathname);
 
-  if (isLegalRoute(pathname)) {
+  if (
+    isLegalRoute(pathname) ||
+    pathname === "/w" ||
+    pathname.startsWith("/w/")
+  ) {
     return children;
   }
 
   return (
     <>
-      {hideNavbar ? null : <Navbar showThemeToggle={showNavbarThemeToggle} />}
+      {hideNavbar ? null : (
+        <Navbar
+          showThemeToggle={showNavbarThemeToggle}
+          logoHref={isProtectedPath(pathname) ? "/dashboard" : "/"}
+        />
+      )}
       <main className="flex-1">{children}</main>
     </>
   );

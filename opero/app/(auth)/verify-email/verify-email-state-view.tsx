@@ -16,7 +16,7 @@ export function VerifyEmailStateView({ state }: VerifyEmailStateViewProps) {
     case "verifying":
       return <VerifyEmailVerifyingState />;
     case "success":
-      return <VerifyEmailSuccessState />;
+      return <VerifyEmailSuccessState continueToInvitations={state.continueToInvitations} />;
     case "system-error":
       return <VerifyEmailSystemErrorState />;
     case "unavailable":

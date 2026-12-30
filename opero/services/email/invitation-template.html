@@ -1,0 +1,17 @@
+<!--
+  EmailJS template for workspace invitations.
+  Subject: You've been invited to join {{workspace_name}} on Opero
+  To Email: {{to_email}}
+  From Name: Opero
+  Use double braces only. Triple braces disable HTML escaping.
+-->
+<div style="max-width:520px;margin:0 auto;padding:24px;font-family:Arial,sans-serif;color:#111827;line-height:1.5;">
+  <h1 style="font-size:20px;margin:0 0 16px;">You're invited to Opero</h1>
+  <p><strong>{{inviter_name}}</strong> has invited you to join <strong>{{workspace_name}}</strong> on Opero.</p>
+  <p>Sign in or create an account using the email address that received this invitation.</p>
+  <p>Open Opero to review and accept your invitation.</p>
+  <p style="margin:24px 0;">
+    <a href="{{invitation_url}}" style="display:inline-block;padding:12px 20px;background:#3B82F6;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold;">Review Invitation</a>
+  </p>
+  <p style="color:#6B7280;font-size:13px;">This invitation expires seven days after it was created.</p>
+</div>

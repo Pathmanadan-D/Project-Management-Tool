@@ -10,6 +10,7 @@ import {
   verifyEmailVerificationSuccess,
   verifyEmailVerificationSystemError,
 } from "@/lib/auth/email-verification-result";
+import { hasVerifiedInvitationContinuation } from "@/lib/auth/invitation-continuation";
 import { getAccessTokenSessionId } from "@/lib/auth/jwt-session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -129,7 +130,12 @@ export default async function VerifyEmailPage({
     ) {
       return (
         <VerifyEmailFragmentGate>
-          <VerifyEmailStateView state={{ status: "success" }} />
+          <VerifyEmailStateView
+            state={{
+              status: "success",
+              continueToInvitations: await hasVerifiedInvitationContinuation(success.sessionId),
+            }}
+          />
         </VerifyEmailFragmentGate>
       );
     }

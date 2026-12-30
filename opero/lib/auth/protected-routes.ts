@@ -5,8 +5,8 @@
  * Match the public pathnames instead of the route-group folder name.
  *
  * Current inventory:
- * - `(dashboard)` group: `/dashboard`
- * - Application pages currently outside that group: `/projects`, `/tasks`
+ * - `(dashboard)` group: `/dashboard`, `/w/[workspaceId]`, `/create-workspace`
+ * - Planned account-level routes: `/invitations`, `/settings`
  *
  * Nested paths under these prefixes are protected by the same rule so future
  * dashboard routes inherit enforcement without matching `/(dashboard)/`.
@@ -14,8 +14,10 @@
 
 export const PROTECTED_ROUTE_PREFIXES = [
   "/dashboard",
-  "/projects",
-  "/tasks",
+  "/w",
+  "/create-workspace",
+  "/invitations",
+  "/settings",
 ] as const;
 
 export function isProtectedPath(pathname: string): boolean {
@@ -28,12 +30,13 @@ export function isProtectedPath(pathname: string): boolean {
  * Guest-only authentication pages.
  *
  * Authenticated users are redirected to `/dashboard`.
- * Recovery, verification, and callback routes are intentionally excluded.
+ * Forgot-password is intentionally excluded so signed-in users can start
+ * the existing recovery flow. Recovery grants and token verification remain required.
+ * Verification and callback routes are also excluded.
  */
 export const GUEST_ONLY_ROUTE_PREFIXES = [
   "/login",
   "/register",
-  "/forgot-password",
 ] as const;
 
 export function isGuestOnlyPath(pathname: string): boolean {

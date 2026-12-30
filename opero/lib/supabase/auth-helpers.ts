@@ -51,3 +51,23 @@ export async function requireAuthenticatedUser(): Promise<User> {
 
   return user;
 }
+
+/**
+ * Workspace entry guard that distinguishes authentication service failures
+ * from a confirmed signed-out user. Both cases fail closed.
+ */
+export async function requireWorkspaceUser(): Promise<User> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getUser();
+
+  if (error && classifySessionError(error) === "unavailable") {
+    console.error("requireWorkspaceUser error:", getSafeAuthErrorLog(error));
+    throw new Error("Authentication could not be verified. Please try again.");
+  }
+
+  if (error || !data.user) {
+    redirect("/login");
+  }
+
+  return data.user;
+}

@@ -8,6 +8,10 @@ import {
   establishEmailVerificationSuccess,
   establishEmailVerificationSystemError,
 } from "@/lib/auth/email-verification-result";
+import {
+  completeSignupContinuation,
+  hasPendingInvitationContinuation,
+} from "@/lib/auth/invitation-continuation";
 import { getAccessTokenSessionId } from "@/lib/auth/jwt-session";
 import {
   clearSignupVerificationBinding,
@@ -287,6 +291,8 @@ export async function completeEmailVerification(
       return failClosed("unavailable");
     }
 
+    const continueToInvitations = await hasPendingInvitationContinuation("signup", binding.flowId);
+
     const { data, error } = await supabase.auth.exchangeCodeForSession(
       code,
       binding.flowId ? { flowId: binding.flowId } : undefined
@@ -332,6 +338,8 @@ export async function completeEmailVerification(
     if (!established.success) {
       return failClosed("system-error");
     }
+
+    await completeSignupContinuation(continueToInvitations, sessionId);
 
     return "success";
   } catch (error) {
