@@ -40,6 +40,12 @@ Sprint 2 Priority 9 files below were **applied manually in the Supabase SQL Edit
 22. `20261229000203_get_my_pending_invitations.sql` (Task 9.7)
 23. `20261229000204_decline_workspace_invitation.sql` (Task 9.10)
 
+Sprint 3 Phase 1 Batch A files below were **applied manually in the Supabase SQL Editor** on 31 December 2026, in this order, as reported by the user. Every migration returned "Success. No rows returned". Task 1.8 verification is complete. Do not re-apply these files to the same database. Previously applied SQL files were not changed. File headers that still say `PREPARED` were left unchanged after manual application.
+
+24. `20261231000101_create_project_foundation_tables.sql` (Tasks 1.2–1.5; at most one PM via partial unique index; deferred exactly-one-PM trigger reserved for Phase 2 review)
+25. `20261231000102_create_project_auth_helpers.sql` (Task 1.6)
+26. `20261231000103_secure_project_rls.sql` (Task 1.7)
+
 Do not apply these scripts from the Next.js app or with the service-role key from client code.
 
 ## Priority 14 handover inventory — 30 December 2026
@@ -48,7 +54,7 @@ This section documents the live Sprint 2 database as handed over. It does not re
 
 ### How application status was established
 
-Every repository migration listed above was applied manually in the Supabase SQL Editor. The live project has no formal migration history table: Priority 14 verification recorded `supabase_migrations.schema_migrations` as absent. Applied status therefore comes from:
+Every Sprint 1 and Sprint 2 repository migration listed above (files 1–23) was applied manually in the Supabase SQL Editor. Sprint 3 files 24–26 were applied manually on 31 December 2026, as reported by the user. Task 1.8 catalog, anonymous, constraint, authenticated RLS, demotion, former-member and restoration checks passed. The live project has no formal migration history table: Priority 14 verification recorded `supabase_migrations.schema_migrations` as absent. Applied status therefore comes from:
 
 - recorded manual SQL Editor runs and later read-only catalog or runtime checks
 - Priority 14 targeted configuration-drift checks 14–19, which passed on 30 December 2026
@@ -93,8 +99,11 @@ Do not treat the absence of a CLI history table as evidence that the baseline is
 | 21 | `20261229000202_revoke_workspace_invitation.sql` | 2 / Task 9.3 | Admin invitation revoke | File 20 | `revoke_workspace_invitation` |
 | 22 | `20261229000203_get_my_pending_invitations.sql` | 2 / Task 9.7 | Invitee pending-invitation read | File 21 | `get_my_pending_invitations` |
 | 23 | `20261229000204_decline_workspace_invitation.sql` | 2 / Task 9.10 | Verified invitee decline | File 22 | `decline_workspace_invitation` |
+| 24 | `20261231000101_create_project_foundation_tables.sql` | 3 / Tasks 1.2–1.5 | Project tables, constraints, at most one PM | Files 5–10 | `projects`, `project_members`, indexes, identity triggers |
+| 25 | `20261231000102_create_project_auth_helpers.sql` | 3 / Task 1.6 | Session-scoped project helpers | File 24 | `is_project_member`, `is_project_pm` |
+| 26 | `20261231000103_secure_project_rls.sql` | 3 / Task 1.7 | Project SELECT RLS and least-privilege grants | File 25 | Project and roster policies; authenticated SELECT only |
 
-Priorities 3–7 and 10–13 added no migrations.
+Priorities 3–7 and 10–13 added no migrations. Sprint 3 Phase 1 added files 24–26.
 
 ### Manual setup besides SQL
 
