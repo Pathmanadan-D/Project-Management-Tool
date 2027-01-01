@@ -1,5 +1,5 @@
 import { FolderKanban } from "lucide-react";
-import { ComingSoonPage } from "@/components/shared/coming-soon-page";
+import { EmptyState } from "@/components/shared/empty-state";
 import { CommandVisit } from "@/features/command-palette/components/command-visit";
 import { requireWorkspaceAccess } from "@/services/supabase/workspaces";
 
@@ -15,13 +15,22 @@ export default async function ProjectsPage({ params }: ProjectsPageProps) {
 
   return (
     <>
-      <CommandVisit userId={workspace.userId} workspaceId={workspace.workspaceId} destination="projects" />
-    <ComingSoonPage
-      title="Projects"
-      icon={FolderKanban}
-      heading="Project management is coming soon"
-      description="Your workspace projects will appear here once project management is available."
-    />
+      <CommandVisit
+        userId={workspace.userId}
+        workspaceId={workspace.workspaceId}
+        destination="projects"
+      />
+      <div className="min-h-full bg-secondary p-4 text-foreground sm:p-6 lg:p-8">
+        <div className="mx-auto w-full max-w-5xl">
+          <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
+          <EmptyState
+            className="mt-6"
+            icon={FolderKanban}
+            title="Project list coming next"
+            description="Workspace Admins and Members can open this page. The project list will be added in a later development phase."
+          />
+        </div>
+      </div>
     </>
   );
 }

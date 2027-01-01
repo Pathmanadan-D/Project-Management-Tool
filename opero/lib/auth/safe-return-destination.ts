@@ -11,8 +11,15 @@ const STATIC_DESTINATIONS: readonly string[] = [
   "/invitations",
   "/settings/profile",
 ];
-const WORKSPACE_DESTINATION =
-  /^\/w\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(dashboard|projects|my-tasks|calendar|sprints|time-tracking|reports|notifications|settings)$/i;
+const UUID_SEGMENT = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const WORKSPACE_DESTINATION = new RegExp(
+  `^\\/w\\/${UUID_SEGMENT}\\/(dashboard|projects|my-tasks|calendar|sprints|time-tracking|reports|notifications|settings)$`,
+  "i"
+);
+const PROJECT_DESTINATION = new RegExp(
+  `^\\/w\\/${UUID_SEGMENT}\\/projects\\/${UUID_SEGMENT}$`,
+  "i"
+);
 
 export function getSafeReturnDestination(destination: unknown): string {
   if (
@@ -43,7 +50,8 @@ export function getSafeReturnDestination(destination: unknown): string {
 
     if (
       STATIC_DESTINATIONS.includes(normalized.pathname) ||
-      WORKSPACE_DESTINATION.test(normalized.pathname)
+      WORKSPACE_DESTINATION.test(normalized.pathname) ||
+      PROJECT_DESTINATION.test(normalized.pathname)
     ) {
       return normalized.pathname;
     }
