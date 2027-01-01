@@ -46,6 +46,26 @@ Sprint 3 Phase 1 Batch A files below were **applied manually in the Supabase SQL
 25. `20261231000102_create_project_auth_helpers.sql` (Task 1.6)
 26. `20261231000103_secure_project_rls.sql` (Task 1.7)
 
+Sprint 3 Phase 2 Batch A files below were **applied manually in the Supabase SQL Editor** on 1 January 2027, in this order, as reported by the team leader. No SQL execution errors were reported. Catalog verification passed 68/68; see `tasks/p2a-catalog-verification-record.md`. Batch A is implemented, applied and catalog-verified. Catalog evidence is not authenticated RLS proof. Do not re-apply these files to the same database. Previously applied SQL files were not changed. File headers that still say `PREPARED` were left unchanged after manual application.
+
+27. `20270101000101_create_project_operation_helpers.sql` (Tasks 2.1–2.4 helpers and deferred exactly-one-PM)
+28. `20270101000102_create_project_batch_a_operations.sql` (Tasks 2.1–2.4 atomic operations)
+
+Sprint 3 Phase 2 Batch B files below were **applied manually in the Supabase SQL Editor** on 1 January 2027, in this order, as reported by the team leader. No SQL execution errors were reported. Do not re-apply these files to the same database. Previously applied SQL files were not changed. File headers that still say `PREPARED` were left unchanged after manual application.
+
+29. `20270101000201_create_project_batch_b_lifecycle_operations.sql` (Tasks 2.5–2.7 lifecycle, archive, restore and delete)
+30. `20270101000202_extend_remove_workspace_member_projects.sql` (Task 2.8 workspace member removal integration)
+
+Sprint 3 Phase 2 additive File 31 below was **applied manually in the Supabase SQL Editor**, as shown by later catalog and authenticated `PT409` evidence. Do not re-apply it to the same database. Previously applied SQL files were not changed. The file header that still says `PREPARED` was left unchanged after manual application.
+
+31. `20270101000301_correct_stale_project_sqlstate.sql` (Task 2.9 additive `stale_project` SQLSTATE correction from `40001` to `PT409`)
+
+Sprint 3 Phase 2 additive File 32 below was **applied manually in the Supabase SQL Editor**. Phase 2 is complete with documented limitations. Do not re-apply it to the same database. Previously applied SQL files were not changed. The file header that still says `PREPARED` was left unchanged after manual application.
+
+32. `20270101000302_set_project_updated_at_monotonic.sql` (Task 2.9 project-specific `updated_at` monotonicity correction)
+
+File 31 corrected explicit `stale_project` SQLSTATE from `40001` to `PT409`. File 32 added project-specific `public.set_project_updated_at()` and replaced only `update_projects_updated_at`. The shared Sprint 1 `public.update_updated_at_column()` remains unchanged for profiles and workspaces.
+
 Do not apply these scripts from the Next.js app or with the service-role key from client code.
 
 ## Priority 14 handover inventory — 30 December 2026
@@ -102,8 +122,14 @@ Do not treat the absence of a CLI history table as evidence that the baseline is
 | 24 | `20261231000101_create_project_foundation_tables.sql` | 3 / Tasks 1.2–1.5 | Project tables, constraints, at most one PM | Files 5–10 | `projects`, `project_members`, indexes, identity triggers |
 | 25 | `20261231000102_create_project_auth_helpers.sql` | 3 / Task 1.6 | Session-scoped project helpers | File 24 | `is_project_member`, `is_project_pm` |
 | 26 | `20261231000103_secure_project_rls.sql` | 3 / Task 1.7 | Project SELECT RLS and least-privilege grants | File 25 | Project and roster policies; authenticated SELECT only |
+| 27 | `20270101000101_create_project_operation_helpers.sql` | 3 / Tasks 2.1–2.4 | Private project-operation helpers and deferred exactly-one-PM | File 26 | 22 private helpers; constraint triggers `projects_exactly_one_pm` and `project_members_exactly_one_pm` |
+| 28 | `20270101000102_create_project_batch_a_operations.sql` | 3 / Tasks 2.1–2.4 | Atomic project create, update, membership and PM replacement | File 27 | `create_project`, `update_project`, `add_project_members`, `remove_project_member`, `replace_project_manager` |
+| 29 | `20270101000201_create_project_batch_b_lifecycle_operations.sql` | 3 / Tasks 2.5–2.7 | Status, archive, restore and permanent deletion | File 28 | `change_project_status`, `archive_project`, `restore_project`, `delete_project` |
+| 30 | `20270101000202_extend_remove_workspace_member_projects.sql` | 3 / Task 2.8 | Workspace removal PM block and ordinary membership cleanup | File 29 | Replaces `remove_workspace_member` |
+| 31 | `20270101000301_correct_stale_project_sqlstate.sql` | 3 / Task 2.9 | Additive `stale_project` SQLSTATE correction from `40001` to `PT409` | Files 28–29 | Replaces `update_project`, `change_project_status`, `archive_project`, `restore_project`, `delete_project` |
+| 32 | `20270101000302_set_project_updated_at_monotonic.sql` | 3 / Task 2.9 | Project-specific `updated_at` monotonicity correction | File 24 | Adds `set_project_updated_at`; replaces only `update_projects_updated_at` |
 
-Priorities 3–7 and 10–13 added no migrations. Sprint 3 Phase 1 added files 24–26.
+Priorities 3–7 and 10–13 added no migrations. Sprint 3 Phase 1 added files 24–26. Sprint 3 Phase 2 added files 27–32. Files 27–32 are applied.
 
 ### Manual setup besides SQL
 
